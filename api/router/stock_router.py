@@ -14,6 +14,26 @@ logger = logging.getLogger(__name__)
 dotenv.load_dotenv()
 stock_router = APIRouter()
 
+# REGISTER /POST
+@stock_router.post("/register")
+async def register(body: User):
+    """
+        Kiem tra va them nguoi vao db 
+        arg: 
+            username, password
+        return: 
+            message
+    """
+    try:
+        #them user
+        success = post_register_user(body.username, body.password)
+        if not success:
+            raise HTTPException(status_code=400)
+    
+    except Exception as e:
+        logger.error(f"loi: {str(e)}", exc_info=True)
+        raise
+
 # LOGIN /POST
 @stock_router.post("/login")
 async def login(body: User):
@@ -45,25 +65,34 @@ async def login(body: User):
         logger.error(f"loi: {str(e)}", exc_info=True)
         raise
 
-# REGISTER /POST
-@stock_router.post("/register")
-async def register(body: User):
-    """
-        Kiem tra va them nguoi vao db 
-        arg: 
-            username, password
-        return: 
-            message
-    """
-    try:
-        #them user
-        success = post_register_user(body.username, body.password)
-        if not success:
-            raise HTTPException(status_code=400)
+# OAUTH LOGIN /POST
+class OauthLogin(BaseModel):
+    username: str
+    google_id: str
     
-    except Exception as e:
-        logger.error(f"loi: {str(e)}", exc_info=True)
-        raise
+@stock_router.post("/oauth-login")
+async def oauth_login(payload: OauthLogin):
+    """
+        Kiểm tra username và google_id, tạo JWT token nếu xác thực thành công
+        và trả về access token cho client.
+        Args:
+            payload (OauthLogin): Thông tin đăng nhập Google gồm username và google_id.
+        Returns:
+            dict: Chứa access_token nếu đăng nhập thành công.
+    """
+    isMatch = login_google(payload.username, payload.google_id)
+    if not isMatch :
+        raise HTTPException(status_code=401)
+    #tao token
+    token = jwt.encode(
+        {
+            "username":payload.username,
+            "exp":datetime.utcnow() + timedelta(hours=1)
+        },
+        os.getenv("JWT_SECRET"),
+        algorithm="HS256"
+    )
+    return {"access_token":token}
 
 #STOCK /GET
 @stock_router.get("/stocks")
@@ -104,30 +133,3 @@ async def index(
         "stocks": stocks
     }
 
-class OauthLogin(BaseModel):
-    username: str
-    google_id: str
-    
-@stock_router.post("/oauth-login")
-async def oauth_login(payload: OauthLogin):
-    """
-        Kiểm tra username và google_id, tạo JWT token nếu xác thực thành công
-        và trả về access token cho client.
-        Args:
-            payload (OauthLogin): Thông tin đăng nhập Google gồm username và google_id.
-        Returns:
-            dict: Chứa access_token nếu đăng nhập thành công.
-    """
-    isMatch = login_google(payload.username, payload.google_id)
-    if not isMatch :
-        raise HTTPException(status_code=401)
-    #tao token
-    token = jwt.encode(
-        {
-            "username":payload.username,
-            "exp":datetime.utcnow() + timedelta(hours=1)
-        },
-        os.getenv("JWT_SECRET"),
-        algorithm="HS256"
-    )
-    return {"access_token":token}

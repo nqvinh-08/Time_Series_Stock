@@ -63,6 +63,12 @@ services:
       CLICKHOUSE_PASSWORD: ${PASSCLICKHOUSE}
     volumes:
       - clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "bash", "-c", "wget -qO- http://127.0.0.1:8123/ping | grep -q Ok."]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: always
 
   # ====================================================
@@ -79,6 +85,12 @@ services:
       - "5433:5432"
     volumes:
       - airflow_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -h localhost || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: always
 
   # ====================================================
@@ -107,7 +119,7 @@ services:
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
-      - /home/vinh/Documents/StockThucTap:/opt/airflow/StockThucTap
+      - ./StockThucTap:/opt/airflow/StockThucTap
     command: >
       bash -c "
       airflow db migrate &&
@@ -140,7 +152,7 @@ services:
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
-      - /home/vinh/Documents/StockThucTap:/opt/airflow/StockThucTap
+      - ./StockThucTap:/opt/airflow/StockThucTap
     command: airflow webserver
     restart: always
 
@@ -166,7 +178,7 @@ services:
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
-      - /home/vinh/Documents/StockThucTap:/opt/airflow/StockThucTap
+      - ./StockThucTap:/opt/airflow/StockThucTap
     command: airflow scheduler
     restart: always
 

@@ -1,10 +1,11 @@
 import os
 import clickhouse_connect
 from business_data.untils.batch_insert import batch_insert
+
 def load_data(df):
     client = clickhouse_connect.get_client(
-        host = os.getenv("HOSTCLICKHOUSE"),
-        port=int(os.getenv("PORTCLICKHOUSE")),
+        host=os.getenv("HOSTCLICKHOUSE"),
+        port=int(os.getenv("PORTCLICKHOUSE") or 8123),
         username=os.getenv("USERCLICKHOUSE"),
         password=os.getenv("PASSCLICKHOUSE"),
         database=os.getenv("DATABASECLICKHOUSE")

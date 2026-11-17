@@ -12,7 +12,7 @@ def get_client():
     if _client is None:
         _client = clickhouse_connect.get_client(
             host=os.getenv("HOSTCLICKHOUSE"),
-            port=int(os.getenv("PORTCLICKHOUSE")),
+            port=int(os.getenv("PORTCLICKHOUSE") or 8123),
             username=os.getenv("USERCLICKHOUSE"),
             password=os.getenv("PASSCLICKHOUSE"),
             database=os.getenv("DATABASECLICKHOUSE"),

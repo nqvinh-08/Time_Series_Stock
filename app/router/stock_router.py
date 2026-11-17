@@ -15,52 +15,46 @@ API_URL= os.getenv("API_URL")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 
-
-#STOCKS /GET
-@stock_router.get("/")
-async def index(request: Request):
+# REGISTER /GET
+@stock_router.get("/register")
+async def register_page(request:Request):
     """
-        Hiển thị trang chủ và danh sách dữ liệu cổ phiếu.
-        Lấy JWT token từ Cookie, gọi API để lấy dữ liệu cổ phiếu theo
-        khoảng thời gian được chọn và hiển thị lên giao diện.
+        Hiển thị trang đăng ki.
+    """
+    return templates.TemplateResponse(
+        request=request,
+        name="register.html",
+    )
+
+#REGISTER /POST
+@stock_router.post("/register")
+async def register(request:Request):
+    """
+        Xử lý đăng ký tài khoản.
+        Nhận thông tin đăng ký từ form và gửi đến API để tạo tài khoản mới.
+        Nếu đăng ký thành công sẽ chuyển đến trang đăng nhập.
         Args:
-            request (Request): Đối tượng Request chứa Cookie và Query Parameters.
+            request (Request): Đối tượng Request chứa dữ liệu form.
         Returns:
-            TemplateResponse: Trang index.html chứa danh sách cổ phiếu và
-            thông tin người dùng.
+            RedirectResponse: Chuyển đến trang đăng nhập nếu đăng ký thành công,
+            hoặc quay lại trang đăng ký nếu thất bại.
     """
     try:
-        #lay token
-        token = request.cookies.get("access_token")
-        if not token:
-            return RedirectResponse("/login", status_code=303)
-        
-        #goi API
-        response = requests.get(
-            f"{API_URL}/api/stocks",
-            params={
-                "fromDate":request.query_params.get("fromDate"),
-                "toDate":request.query_params.get("toDate")
-            },
-            headers={
-                "Authorization":f"Bearer {token}"
+        form = await request.form()
+
+        response = requests.post(
+            f"{API_URL}/api/register",
+            json={
+                "username": form.get("username"),
+                "password": form.get("password")
             }
         )
-        if response.status_code != 200:
-            return RedirectResponse("/login", status_code=303)
+        if response.status_code != 200: 
+            return RedirectResponse("/register", status_code=303)
         
-        data = response.json() 
-
-        return templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={   
-                "stocks": data["stocks"],
-                "username":data["username"]
-            },
-        )
+        return RedirectResponse("/login", status_code=303)
     except Exception as e:
-        logger.error(f"loi lay stocks: {str(e)}", exc_info=True)
+        logger.error(f"loi: {str(e)}", exc_info=True)
         raise
 
 #LOGIN /GET
@@ -108,49 +102,6 @@ async def login(request:Request):
             httponly=True
         )
         return res
-    except Exception as e:
-        logger.error(f"loi: {str(e)}", exc_info=True)
-        raise
-
-    
-# REGISTER /GET
-@stock_router.get("/register")
-async def register_page(request:Request):
-    """
-        Hiển thị trang đăng ki.
-    """
-    return templates.TemplateResponse(
-        request=request,
-        name="register.html",
-    )
-
-#REGISTER /POST
-@stock_router.post("/register")
-async def register(request:Request):
-    """
-        Xử lý đăng ký tài khoản.
-        Nhận thông tin đăng ký từ form và gửi đến API để tạo tài khoản mới.
-        Nếu đăng ký thành công sẽ chuyển đến trang đăng nhập.
-        Args:
-            request (Request): Đối tượng Request chứa dữ liệu form.
-        Returns:
-            RedirectResponse: Chuyển đến trang đăng nhập nếu đăng ký thành công,
-            hoặc quay lại trang đăng ký nếu thất bại.
-    """
-    try:
-        form = await request.form()
-
-        response = requests.post(
-            f"{API_URL}/api/register",
-            json={
-                "username": form.get("username"),
-                "password": form.get("password")
-            }
-        )
-        if response.status_code != 200: 
-            return RedirectResponse("/register", status_code=303)
-        
-        return RedirectResponse("/login", status_code=303)
     except Exception as e:
         logger.error(f"loi: {str(e)}", exc_info=True)
         raise
@@ -242,3 +193,51 @@ async def callback(code:str):
     except Exception as e:
         logger.error(f"loi: {str(e)}", exc_info=True)
         raise
+
+#STOCKS /GET
+@stock_router.get("/")
+async def index(request: Request):
+    """
+        Hiển thị trang chủ và danh sách dữ liệu cổ phiếu.
+        Lấy JWT token từ Cookie, gọi API để lấy dữ liệu cổ phiếu theo
+        khoảng thời gian được chọn và hiển thị lên giao diện.
+        Args:
+            request (Request): Đối tượng Request chứa Cookie và Query Parameters.
+        Returns:
+            TemplateResponse: Trang index.html chứa danh sách cổ phiếu và
+            thông tin người dùng.
+    """
+    try:
+        #lay token
+        token = request.cookies.get("access_token")
+        if not token:
+            return RedirectResponse("/login", status_code=303)
+        
+        #goi API
+        response = requests.get(
+            f"{API_URL}/api/stocks",
+            params={
+                "fromDate":request.query_params.get("fromDate"),
+                "toDate":request.query_params.get("toDate")
+            },
+            headers={
+                "Authorization":f"Bearer {token}"
+            }
+        )
+        if response.status_code != 200:
+            return RedirectResponse("/login", status_code=303)
+        
+        data = response.json() 
+
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={   
+                "stocks": data["stocks"],
+                "username":data["username"]
+            },
+        )
+    except Exception as e:
+        logger.error(f"loi lay stocks: {str(e)}", exc_info=True)
+        raise
+

@@ -119,21 +119,28 @@
 
     #### Cach chay bang docker:
 
+        # Build base image (required before building app/api/consumer if using dockerfile.base)
+            docker build -f dockerfile.base -t stock-python-base .
+
         ### 1. Run with Docker
             docker compose up --build
-            docker compose up -d --build(chay nen)
-        ### 2.Stop with Docker
+            docker compose up -d --build (chay nen)
+        ### 2. Stop with Docker
             docker compose down
 
     #### Cach chay local:
         ### 1. Install dependencies
-            pip install -r requirements.txt
+            pip install -r app/requirements.txt
+            pip install -r api/requirements.txt
         ### 2. Setup virtual environment
             python3 -m venv venv
             source venv/bin/activate (join venv)
         ### 3. lenh chay:
             uvicorn main_app:app --host 0.0.0.0 --port 8000 
             uvicorn main_api:app --host 0.0.0.0 --port 8000 
+
+            Chay port 8002 :
+            uvicorn app.main_app:app --host 0.0.0.0 --port 8002 --reload
 
     ####Các cổng truy cập dịch vụ (Endpoints):
         Web App Frontend: http://localhost:8000
@@ -143,4 +150,70 @@
     
 
 
-
+REPO TIME SERIES 
+stock/
+├── api/
+│   ├── router/
+│   │   ├── stock_router.py
+│   │   └── forecast_router.py          # API lấy dự báo
+│   ├── schemas/
+│   │   └── forecast.py                 # Định dạng request/response dự báo
+│   └── main_api.py
+├── app/
+│   ├── views/
+│   ├── static/
+│   └── main_app.py
+├── business_data/
+│   ├── config_db/
+│   ├── etl/
+│   │   ├── crawler/
+│   │   ├── clean_data/
+│   │   ├── kafka/
+│   │   ├── store_data/
+│   │   └── pipeline.py
+│   ├── forecasting/
+│   │   ├── dataset.py                  # Tạo dữ liệu theo thứ tự thời gian
+│   │   ├── features.py                 # Lag, lợi suất, rolling features
+│   │   ├── models/
+│   │   │   ├── naive.py                # Mô hình cơ sở
+│   │   │   ├── arima.py
+│   │   │   └── xgboost_model.py
+│   │   ├── training/
+│   │   │   └── train.py
+│   │   ├── evaluation/
+│   │   │   ├── backtest.py             # Walk-forward validation
+│   │   │   └── metrics.py              # MAE, RMSE, MASE...
+│   │   └── inference/
+│   │       └── predict.py
+│   ├── schemas/
+│   ├── services/
+│   │   ├── stock_service.py
+│   │   └── forecast_service.py
+│   └── models/                         # Model dữ liệu/ORM, không phải thuật toán dự báo
+├── airflow/
+│   └── dags/
+│       ├── stock_dag.py                # ETL hiện tại
+│       └── forecast_dag.py             # Tạo dự báo định kỳ
+├── data/
+│   ├── raw/                            # Dữ liệu nguồn, bất biến
+│   ├── processed/                      # Dữ liệu sạch/đã chuẩn hóa
+│   └── README.md                       # Mô tả dữ liệu; không commit dữ liệu lớn
+├── artifacts/                          # Model đã huấn luyện; thường không commit
+├── notebooks/                          # Khám phá dữ liệu, thử nghiệm
+├── reports/                            # Kết quả backtest, biểu đồ đánh giá
+├── sql/
+│   ├── create_table.sql
+│   └── create_view.sql
+├── tests/
+│   ├── unit/
+│   │   ├── test_features.py
+│   │   └── test_metrics.py
+│   └── integration/
+│       ├── test_etl.py
+│       └── test_forecast_api.py
+├── docs/
+│   ├── data-dictionary.md
+│   ├── modeling.md
+│   └── evaluation.md
+├── docker-compose.yml
+└── README.md
