@@ -130,8 +130,7 @@
 
     #### Cach chay local:
         ### 1. Install dependencies
-            pip install -r app/requirements.txt
-            pip install -r api/requirements.txt
+            pip install -r requirements.txt
         ### 2. Setup virtual environment
             python3 -m venv venv
             source venv/bin/activate (join venv)
@@ -147,6 +146,14 @@
         Backend API Docs (Swagger): http://localhost:8001/docs
         Apache Airflow UI: http://localhost:8080
         Apache Superset BI: http://localhost:8088
+
+### Lay du lieu stock 
+    pip install yfinance pandas
+    import yfinance 
+
+### Cai dat dbt
+    python -m pip install dbt-core dbt-clickhouse
+    dbt init stock_dbt
     
 
 
