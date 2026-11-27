@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: ml
+    description: Các bảng do script Python ghi, dbt chỉ đọc.
+    schema: stock
+    tables:
+      - name: mart_stock_predictions
+        description: Kết quả dự đoán backtest và live.

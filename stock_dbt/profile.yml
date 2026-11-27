@@ -1,0 +1,13 @@
+stock:
+  target: dev
+  outputs:
+    dev:
+      type: clickhouse
+      schema: dbt_learning
+      host: "{{ env_var('CH_HOST') }}"
+      port: "{{ env_var('CH_PORT') | as_number }}"
+      user: "{{ env_var('CH_USER') }}"
+      password: "{{ env_var('CH_PASSWORD') }}"
+      secure: false
+      verify: false
+      threads: 2
