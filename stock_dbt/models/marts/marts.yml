@@ -1,0 +1,101 @@
+version: 2 
+models:
+  - name: mart_stock_daily
+    description: "Bảng tổng hợp dữ liệu giao dịch cổ phiếu hàng ngày, bao gồm giá mở cửa, giá cao nhất, giá thấp nhất, giá đóng cửa, khối lượng giao dịch và lợi suất."
+    columns:
+      - name: symbol
+        description: "Mã định danh cổ phiếu."
+        data_tests:
+          - not_null
+      - name: date
+        description: "Ngày giao dịch của cổ phiếu."
+        data_tests:
+          - not_null
+      - name: open
+        description: "Giá mở cửa của cổ phiếu trong phiên giao dịch."
+      - name: high
+        description: "Giá cao nhất của cổ phiếu trong phiên giao dịch."
+      - name: low
+        description: "Giá thấp nhất của cổ phiếu trong phiên giao dịch."
+      - name: close
+        description: "Giá đóng cửa của cổ phiếu trong phiên giao dịch."
+      - name: adj_close
+        description: "Giá đóng cửa đã điều chỉnh theo cổ tức và các sự kiện chia tách."
+      - name: volume
+        description: "Khối lượng giao dịch của cổ phiếu trong phiên."
+      - name: return_1d
+        description: "Lợi suất sinh lợi trong 1 phiên giao dịch, tính từ giá đóng cửa phiên hiện tại so với phiên liền trước."
+
+
+  - name: mart_stock_features
+    description: "Bảng tổng hợp các đặc trưng (features) kỹ thuật của cổ phiếu, phục vụ cho việc phân tích và dự đoán xu hướng giá."
+    columns:
+      - name: symbol
+        description: "Mã định danh cổ phiếu."
+        data_tests:
+          - not_null
+      - name: date
+        description: "Ngày giao dịch của cổ phiếu."
+        data_tests:
+          - not_null
+      - name: feature_version
+        description: "Phiên bản của bộ quy tắc tính toán feature, dùng để quản lý và phân biệt các phiên bản đặc trưng trong quá trình phát triển mô hình."
+      - name: return_1d
+        description: "Tỷ suất sinh lợi trong 1 phiên giao dịch, tính từ giá đóng cửa phiên hiện tại so với phiên liền trước."
+      - name: return_lag_1
+        description: "Giá trị return_1d của phiên giao dịch trước đó (t-1)."
+      - name: return_lag_2
+        description: "Giá trị return_1d của phiên giao dịch cách 2 phiên trước đó (t-2)."
+      - name: return_lag_3
+        description: "Giá trị return_1d của phiên giao dịch cách 3 phiên trước đó (t-3)."
+      - name: return_lag_5
+        description: "Giá trị return_1d của phiên giao dịch cách 5 phiên trước đó (t-5)."
+      - name: return_5d
+        description: "Tỷ suất sinh lợi tích lũy trong 5 phiên giao dịch gần nhất, phản ánh xu hướng biến động giá ngắn hạn."
+      - name: close_to_ma_5
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa và đường trung bình động 5 phiên, phản ánh vị trí giá so với xu hướng ngắn hạn."
+      - name: close_to_ma_20
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa và đường trung bình động 20 phiên, phản ánh vị trí giá so với xu hướng trung hạn."
+      - name: close_to_ma_50
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa và đường trung bình động 50 phiên, phản ánh vị trí giá so với xu hướng dài hạn."
+      - name: rsi_14
+        description: "Chỉ số Relative Strength Index (RSI) chu kỳ 14 phiên, đo lường động lượng tăng giảm của giá, thường nằm trong khoảng 0–100." 
+      - name : macd_hist_pct
+        description: "Histogram của chỉ báo MACD được chuẩn hóa theo tỷ lệ phần trăm, phản ánh sự chênh lệch giữa MACD và đường Signal."
+      - name: volatility_20d
+        description: "Độ biến động của lợi suất trong 20 phiên giao dịch gần nhất, thường được tính bằng độ lệch chuẩn của return_1d."
+      - name: volume_ratio_20d
+        description: "Tỷ lệ khối lượng giao dịch phiên hiện tại so với khối lượng giao dịch trung bình 20 phiên, phản ánh mức độ bất thường của thanh khoản."
+      - name: day_of_week
+        description: "Thứ trong tuần của ngày giao dịch, được mã hóa thành giá trị số để mô hình nhận diện yếu tố mùa vụ theo ngày."
+      - name: target_return_t1
+        description: "Biến mục tiêu (target), biểu thị tỷ suất sinh lợi của phiên giao dịch kế tiếp (t+1). Giá trị NULL khi chưa có hoặc thiếu dữ liệu phiên kế tiếp. Không được sử dụng làm feature đầu vào."
+      - name: computed_at
+        description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng, sử dụng múi giờ hệ thống ClickHouse." 
+
+
+  # - name : mart_prediction_evaluation
+  #   description: "Bảng tổng hợp kết quả đánh giá hiệu suất dự đoán của mô hình, bao gồm các chỉ số như độ chính xác, độ nhạy, độ đặc hiệu và AUC."
+  #   columns:
+  #     - name: model_name
+  #       description: "Tên của mô hình dự đoán được đánh giá."
+  #       data_tests:
+  #         - not_null
+  #     - name: evaluation_date
+  #       description: "Ngày thực hiện đánh giá hiệu suất của mô hình."
+  #       data_tests:
+  #         - not_null
+  #     - name: accuracy
+  #       description: "Độ chính xác của mô hình, tính bằng tỷ lệ dự đoán đúng trên tổng số dự đoán."
+  #     - name: precision
+  #       description: "Độ chính xác (precision) của mô hình, tính bằng tỷ lệ dự đoán đúng trong số các dự đoán dương tính."
+  #     - name: recall
+  #       description: "Độ nhạy (recall) của mô hình, tính bằng tỷ lệ dự đoán đúng trong số các trường hợp dương tính thực sự."
+  #     - name: f1_score
+  #       description: "Điểm F1 của mô hình, là trung bình điều hòa giữa precision và recall."
+  #     - name: auc
+  #       description: "Diện tích dưới đường cong ROC (AUC), phản ánh khả năng phân biệt giữa các lớp của mô hình."
+  #     - name: log_loss
+  #       description: "Hàm mất mát logarit (log loss) của mô hình, đo lường mức độ không chắc chắn trong dự đoán xác suất."  
+  #     - name: computed_at
+  #       description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng, sử dụng múi giờ hệ thống ClickHouse."
