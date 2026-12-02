@@ -1,14 +1,25 @@
+# ==========================================================
+# Dockerfile: dockerfile.base
+# Mục đích:
+# - Tạo Python image nền cho App và API
+# - Cài đặt các thư viện Python dùng chung
+# ==========================================================
+
 FROM python:3.12-slim
 
+WORKDIR /app
+
+# Cài đặt công cụ biên dịch package Python nếu cần
 RUN apt-get update && \
-    apt-get install -y gcc && \
+    apt-get install -y --no-install-recommends gcc && \
     rm -rf /var/lib/apt/lists/*
 
+# Cập nhật pip
+RUN pip install --no-cache-dir --upgrade pip
+
+# Cài đặt các thư viện dùng chung
 RUN pip install --no-cache-dir \
     fastapi \
     uvicorn \
-    pandas \
-    requests \
     python-dotenv \
-    clickhouse-connect \
-    kafka-python
+    clickhouse-connect

@@ -8,4 +8,7 @@ RUN pip install --no-cache-dir \
     pandas \
     python-dotenv \
     requests \
-    kafka-python
+    yfinance \
+    psycopg2-binary \
+    dbt-core \
+    dbt-clickhouse

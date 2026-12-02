@@ -36,14 +36,12 @@ services:
     depends_on:
       - clickhouse
     environment:
-      PASSCLICKHOUSE: ${PASSCLICKHOUSE}
-      DATABASECLICKHOUSE: ${DATABASECLICKHOUSE}
-      USERCLICKHOUSE: ${USERCLICKHOUSE}
+      PASSCLICKHOUSE: ${CH_PASSWORD}
+      DATABASECLICKHOUSE: ${CH_DATABASE}
+      USERCLICKHOUSE: ${CH_USER}
       HOSTCLICKHOUSE: clickhouse
-      PORTCLICKHOUSE: ${PORTCLICKHOUSE}
+      PORTCLICKHOUSE: ${CH_PORT}
       API_URL: ${API_URL}
-      URLAPI: ${URLAPI}
-      URLAPI2: ${URLAPI2}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
@@ -58,9 +56,9 @@ services:
       - "8123:8123"
       - "9000:9000"
     environment:
-      CLICKHOUSE_DB: ${DATABASECLICKHOUSE}
-      CLICKHOUSE_USER: ${USERCLICKHOUSE}
-      CLICKHOUSE_PASSWORD: ${PASSCLICKHOUSE}
+      CLICKHOUSE_DB: ${CH_DATABASE}
+      CLICKHOUSE_USER: ${CH_USER}
+      CLICKHOUSE_PASSWORD: ${CH_PASSWORD}
     volumes:
       - clickhouse_data:/var/lib/clickhouse
     healthcheck:
@@ -75,23 +73,21 @@ services:
   # AIRFLOW DATABASE
   # ====================================================
   airflow-db:
-    image: postgres:17
-    container_name: airflow-db
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    ports:
-      - "5433:5432"
-    volumes:
-      - airflow_postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -h localhost || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    restart: always
+      image: postgres:17
+      container_name: airflow-db
+      environment:
+        POSTGRES_USER: airflow
+        POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+        POSTGRES_DB: airflow
+      volumes:
+        - airflow_postgres:/var/lib/postgresql/data
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+        start_period: 10s
+      restart: always
 
   # ====================================================
   # AIRFLOW INIT
@@ -101,58 +97,70 @@ services:
     build:
       context: .
       dockerfile: dockerfile.airflow
+
     container_name: airflow-init
+
     depends_on:
-      - airflow-db
+      airflow-db:
+        condition: service_healthy
+
     environment:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_CONN}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+
+      # Cho phép các task chạy song song
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME}
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
       AIRFLOW_ADMIN_FIRSTNAME: ${AIRFLOW_ADMIN_FIRSTNAME}
       AIRFLOW_ADMIN_LASTNAME: ${AIRFLOW_ADMIN_LASTNAME}
       AIRFLOW_ADMIN_EMAIL: ${AIRFLOW_ADMIN_EMAIL}
-      # khi import se lay tu project hienj tai va StockThucTap
-      PYTHONPATH: /opt/airflow/project:/opt/airflow/StockThucTap
 
+      PYTHONPATH: /opt/airflow/project
+      DBT_PROFILES_DIR: /opt/airflow/project/stock_dbt
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
-      - ./StockThucTap:/opt/airflow/StockThucTap
     command: >
       bash -c "
       airflow db migrate &&
-      airflow users create
-      --username $$AIRFLOW_ADMIN_USERNAME
-      --password $$AIRFLOW_ADMIN_PASSWORD
-      --firstname $$AIRFLOW_ADMIN_FIRSTNAME
-      --lastname $$AIRFLOW_ADMIN_LASTNAME
-      --role Admin
-      --email $$AIRFLOW_ADMIN_EMAIL || true
-      "
+      (
+        airflow users create
+        --username $$AIRFLOW_ADMIN_USERNAME
+        --password $$AIRFLOW_ADMIN_PASSWORD
+        --firstname $$AIRFLOW_ADMIN_FIRSTNAME
+        --lastname $$AIRFLOW_ADMIN_LASTNAME
+        --role Admin
+        --email $$AIRFLOW_ADMIN_EMAIL || true
+      )"
   # ====================================================
   # AIRFLOW WEBSERVER
   # ====================================================
   airflow-webserver:
     image: stock-airflow:latest
-    hostname: airflow-webserver
     container_name: airflow-webserver
+    hostname: airflow-webserver
     depends_on:
-      - airflow-db
-      - airflow-init
+      airflow-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
     ports:
       - "8090:8080"
     environment:
-      HOSTCLICKHOUSE: clickhouse
-      PORTCLICKHOUSE: ${PORTCLICKHOUSE}
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_CONN}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
-      PYTHONPATH: /opt/airflow/project:/opt/airflow/StockThucTap
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+
+      HOSTCLICKHOUSE: clickhouse
+      PORTCLICKHOUSE: ${CH_PORT}
+
+      PYTHONPATH: /opt/airflow/project
+      DBT_PROFILES_DIR: /opt/airflow/project/stock_dbt
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
-      - ./StockThucTap:/opt/airflow/StockThucTap
     command: airflow webserver
     restart: always
 
@@ -164,88 +172,92 @@ services:
     container_name: airflow-scheduler
     hostname: airflow-scheduler
     depends_on:
-      - airflow-db
-      - airflow-init
-      - kafka
+      airflow-db:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+      clickhouse:
+        condition: service_healthy
     environment:
-      HOSTCLICKHOUSE: clickhouse
-      PORTCLICKHOUSE: ${PORTCLICKHOUSE}
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_CONN}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS}
-      KAFKA_TOPIC: ${KAFKA_TOPIC}
-      PYTHONPATH: /opt/airflow/project:/opt/airflow/StockThucTap
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      HOSTCLICKHOUSE: clickhouse
+      PORTCLICKHOUSE: ${CH_PORT}
+
+      PYTHONPATH: /opt/airflow/project
+      DBT_PROFILES_DIR: /opt/airflow/project/stock_dbt
+
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
-      - ./StockThucTap:/opt/airflow/StockThucTap
     command: airflow scheduler
     restart: always
 
   # ====================================================
   # KAFKA
   # ====================================================
-  kafka:
-    image: apache/kafka:3.7.0
-    container_name: kafka-node
-    ports:
-      - "9092:9092"
-    environment:
-      # Cấu hình KRaft
-      KAFKA_NODE_ID: 1
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT'
-      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092'
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_PROCESS_ROLES: 'broker,controller'
-      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:9093'
-      KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:9092'
-      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
-      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
-      KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
-      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
-    restart: always
+  # kafka:
+  #   image: apache/kafka:3.7.0
+  #   container_name: kafka-node
+  #   ports:
+  #     - "9092:9092"
+  #   environment:
+  #     # Cấu hình KRaft
+  #     KAFKA_NODE_ID: 1
+  #     KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT'
+  #     KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092'
+  #     KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+  #     KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+  #     KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+  #     KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+  #     KAFKA_PROCESS_ROLES: 'broker,controller'
+  #     KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:9093'
+  #     KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:9092'
+  #     KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+  #     KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+  #     KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
+  #     CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+  #   restart: always
   # ====================================================
   # KAFKA-UI
   # ====================================================
-  kafka-ui:
-    image: provectuslabs/kafka-ui:latest
-    container_name: kafka-ui
-    ports:
-      - "8080:8080"
-    environment:
-      KAFKA_CLUSTERS_0_NAME: "Local-Cluster"
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:29092"
-    depends_on:
-      - kafka
-    restart: always
+  # kafka-ui:
+  #   image: provectuslabs/kafka-ui:latest
+  #   container_name: kafka-ui
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     KAFKA_CLUSTERS_0_NAME: "Local-Cluster"
+  #     KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:29092"
+  #   depends_on:
+  #     - kafka
+  #   restart: always
 
   # ====================================================
   # KAFKA-consumer
   # ====================================================
-  kafka-consumer:
-    image: stock-kafka-consumer:latest
-    build: 
-      context: . 
-      dockerfile: dockerfile.consumer
-    container_name: kafka-consumer
-    volumes:
-      - .:/app
-    depends_on:
-      - kafka
-      - clickhouse
-    environment:
-      HOSTCLICKHOUSE: clickhouse
-      PORTCLICKHOUSE: ${PORTCLICKHOUSE}
-      DATABASECLICKHOUSE: ${DATABASECLICKHOUSE}
-      USERCLICKHOUSE: ${USERCLICKHOUSE}
-      PASSCLICKHOUSE: ${PASSCLICKHOUSE}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS}
-      KAFKA_TOPIC: ${KAFKA_TOPIC}
-    command: python -m business_data.etl.kafka.consumer
-    restart: always
+  # kafka-consumer:
+  #   image: stock-kafka-consumer:latest
+  #   build: 
+  #     context: . 
+  #     dockerfile: dockerfile.consumer
+  #   container_name: kafka-consumer
+  #   volumes:
+  #     - .:/app
+  #   depends_on:
+  #     - kafka
+  #     - clickhouse
+  #   environment:
+  #     HOSTCLICKHOUSE: clickhouse
+  #     PORTCLICKHOUSE: ${PORTCLICKHOUSE}
+  #     DATABASECLICKHOUSE: ${DATABASECLICKHOUSE}
+  #     USERCLICKHOUSE: ${USERCLICKHOUSE}
+  #     PASSCLICKHOUSE: ${PASSCLICKHOUSE}
+  #     KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS}
+  #     KAFKA_TOPIC: ${KAFKA_TOPIC}
+  #   command: python -m business_data.etl.kafka.consumer
+  #   restart: always
 volumes:
   clickhouse_data:
   airflow_postgres:
