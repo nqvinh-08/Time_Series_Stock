@@ -28,7 +28,7 @@ select
     i.ma_50 as ma_50,
     i.rsi_14 as rsi_14,
     i.volatility_20d as volatility_20d,
-    now64(3) as updated_at
+    now64(3) as computed_at
 from {{ ref('stg_stocks') }} as s
 inner join {{ ref('int_stock_returns') }} as r
     on r.symbol = s.symbol and r.date = s.date

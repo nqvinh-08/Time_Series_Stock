@@ -41,5 +41,5 @@ select
     log(adj_close / nullIf(prev_adj_close, 0))      as log_return_1d,
     adj_close / nullIf(adj_close_5, 0) - 1          as return_5d,
     adj_close / nullIf(adj_close_20, 0) - 1         as return_20d,
-    now64(3)                                        as ingested_at
+    now64(3)                                        as computed_at
 from lagged

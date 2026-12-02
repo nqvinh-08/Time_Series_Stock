@@ -36,5 +36,39 @@ models:
         description: "The trading volume of the stock."
         data_test:
           - not_null
-      - name: ingested_at
+      - name: raw_loaded_at
         description: "Timestamp when the data was ingested into the warehouse."
+      - name: stg_processed_at
+        description: "Timestamp when the staging model was processed."
+  
+  - name: stg_stocks_info
+    description: "This is a staging model for stocks info data."
+    columns:
+      - name: symbol
+        description: "The stock symbol."
+        data_test:
+          - not_null
+      - name: name
+        description: "The name of the company."
+        data_test:
+          - not_null
+      - name: sector
+        description: "The sector of the company."
+      - name: industry
+        description: "The industry of the company."
+      - name: country
+        description: "The country where the company is based."
+      - name: exchange
+        description: "The stock exchange where the stock is listed."
+      - name: currency
+        description: "The currency in which the stock is traded."
+      - name: website
+        description: "The official website of the company."
+      - name: market_cap
+        description: "The market capitalization of the company."
+      - name: description
+        description: "A brief description of the company."
+      - name: raw_loaded_at
+        description: "Timestamp when the data was ingested into the warehouse."
+      - name: stg_processed_at
+        description: "Timestamp when the staging model was processed."

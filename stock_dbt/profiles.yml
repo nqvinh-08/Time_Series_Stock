@@ -1,9 +1,9 @@
-stock:
+stock_dbt:
   target: dev
   outputs:
     dev:
       type: clickhouse
-      schema: dbt_learning
+      schema: stock
       host: "{{ env_var('CH_HOST') }}"
       port: "{{ env_var('CH_PORT') | as_number }}"
       user: "{{ env_var('CH_USER') }}"
