@@ -1,13 +1,43 @@
+/*
+Bảng: dim_stock_info
+Công dụng: lưu thông tin cơ bản mới nhất của mỗi mã cổ phiếu (1 dòng / symbol).
+Grain: một dòng cho mỗi symbol.
+Đầu vào: stg_stocks_info.
+*/
+
+{{ config(
+    engine='MergeTree()',
+    order_by='symbol'
+) }}
+
 select
-    symbol, -- Mã chứng khoán (ticker) đại diện cho cổ phiếu được phân tích
-    company_name, -- Tên công ty phát hành cổ phiếu
-    sector, -- Ngành kinh doanh của công ty
-    industry, -- Ngành nghề cụ thể của công ty
-    country, -- Quốc gia nơi công ty được thành lập hoặc hoạt động chính
-    exchange, -- Sàn giao dịch nơi cổ phiếu được niêm yết
-    currency, -- Loại tiền tệ mà cổ phiếu được giao dịch
-    website, -- Trang web chính thức của công ty
-    market_cap, -- Vốn hóa thị trường của công ty (tính bằng USD)
-    description, -- Mô tả ngắn gọn về công ty và hoạt động kinh doanh của nó
-    now() as computed_at -- Thời điểm dữ liệu được load vao bang 
-from {{ ref('stg_stock_info') }}
+    symbol,
+    company_name,
+    sector,
+    industry,
+    country,
+    exchange,
+    currency,
+    website,
+    market_cap,
+    description,
+    now64(3) as computed_at
+from (
+    select
+        symbol,
+        company_name,
+        sector,
+        industry,
+        country,
+        exchange,
+        currency,
+        website,
+        market_cap,
+        description,
+        row_number() over (
+            partition by symbol
+            order by raw_loaded_at desc
+        ) as rn
+    from {{ ref('stg_stocks_info') }}
+)
+where rn = 1

@@ -29,6 +29,16 @@ clean-targets:         # directories to be removed by `dbt clean`
 # In this example config, we tell dbt to build all models in the example/
 # directory as views. These settings can be overridden in the individual model
 # files using the `{{ config(...) }}` macro.
+seeds:
+  stock_dbt:
+    dim_trading_calendars:
+      +column_types:
+        calendar_date: Date
+        is_trading_day: UInt8
+        trading_day_seq: Nullable(UInt32)
+        prev_trading_date: Date
+        next_trading_date: Date
+
 models:
   stock_dbt:
     # Config indicated by + and applies to all files under models/example/

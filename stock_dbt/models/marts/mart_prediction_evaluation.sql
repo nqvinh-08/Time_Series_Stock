@@ -1,7 +1,8 @@
 /*
 View: mart_prediction_evaluation
-Công dụng: so dự đoán với thực tế, tính sai số và đúng/sai hướng cho từng dự đoán.
-           Dùng để theo dõi MAE, RMSE, MAPE, Directional Accuracy trên Superset.
+Công dụng: so dự đoán với thực tế, tính sai số giá, sai số lợi suất và đúng/sai hướng cho từng dự đoán.
+           Dùng để theo dõi MAE, RMSE, MAPE, R², Directional Accuracy trên Superset
+           và làm đầu vào cho mart_model_comparison.
 Grain: một dòng cho mỗi (symbol, target_date, model_run_id, prediction_type)
        đã có giá thực tế.
 Đầu vào: source ml.mart_stock_predictions, int_stock_returns.
@@ -24,7 +25,9 @@ select
     abs(predicted_close - actual_close) as abs_error,
     pow(predicted_close - actual_close, 2) as squared_error,
     abs_error / nullIf(actual_close, 0) as abs_pct_error,
-    sign(predicted_return) = sign(actual_return) as is_direction_correct
+    abs(p.predicted_return - actual_return) as abs_return_error,
+    pow(p.predicted_return - actual_return, 2) as squared_return_error,
+    sign(p.predicted_return) = sign(actual_return) as is_direction_correct
 from {{ source('ml', 'mart_stock_predictions') }} as p final
 inner join {{ ref('int_stock_returns') }} as r
     on r.symbol = p.symbol

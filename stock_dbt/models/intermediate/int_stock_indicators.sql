@@ -40,7 +40,28 @@
 -- Số phiên lịch sử dùng để tính EMA/RSI. 250 phiên là đủ để hội tụ.
 {% set ema_lookback = 250 %}
 
-with base as (
+with dedup_stocks as (
+
+    select
+        symbol,
+        date,
+        volume
+    from (
+        select
+            symbol,
+            date,
+            volume,
+            row_number() over (
+                partition by symbol, date
+                order by raw_loaded_at desc
+            ) as rn
+        from {{ ref('stg_stocks') }}
+    )
+    where rn = 1
+
+),
+
+base as (
 
     select
         r.symbol as symbol,
@@ -48,13 +69,13 @@ with base as (
         r.adj_close as adj_close,
         r.return_1d as return_1d,
         s.volume as volume,
-        -- NULL ở phiên đầu; groupArray tự bỏ qua NULL
+        -- NULL ở phiên đầu hoặc phiên thiếu ngày liền trước; groupArray tự bỏ qua NULL
         greatest(r.adj_close - r.prev_adj_close, 0) as gain_raw,
         greatest(r.prev_adj_close - r.adj_close, 0) as loss_raw,
         if(r.prev_adj_close is null, null, gain_raw) as gain,
         if(r.prev_adj_close is null, null, loss_raw) as loss
     from {{ ref('int_stock_returns') }} as r
-    inner join {{ ref('stg_stocks') }} as s
+    inner join dedup_stocks as s
         on s.symbol = r.symbol and s.date = r.date
 
 ),

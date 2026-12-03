@@ -1,7 +1,8 @@
-version: 2 
+version: 2
+
 models:
   - name: mart_stock_daily
-    description: "Bảng tổng hợp dữ liệu giao dịch cổ phiếu hàng ngày, bao gồm giá mở cửa, giá cao nhất, giá thấp nhất, giá đóng cửa, khối lượng giao dịch và lợi suất."
+    description: "Bảng phẳng tổng hợp dữ liệu giao dịch cổ phiếu hàng ngày phục vụ Superset, gồm thông tin doanh nghiệp, giá OHLCV, lợi suất và các chỉ báo kỹ thuật."
     columns:
       - name: symbol
         description: "Mã định danh cổ phiếu."
@@ -11,6 +12,16 @@ models:
         description: "Ngày giao dịch của cổ phiếu."
         data_tests:
           - not_null
+      - name: company_name
+        description: "Tên đầy đủ của công ty phát hành cổ phiếu."
+      - name: sector
+        description: "Ngành kinh doanh chính của công ty."
+      - name: industry
+        description: "Ngành nghề cụ thể của công ty."
+      - name: exchange
+        description: "Sàn giao dịch nơi cổ phiếu được niêm yết."
+      - name: currency
+        description: "Loại tiền tệ giao dịch cổ phiếu."
       - name: open
         description: "Giá mở cửa của cổ phiếu trong phiên giao dịch."
       - name: high
@@ -21,81 +32,173 @@ models:
         description: "Giá đóng cửa của cổ phiếu trong phiên giao dịch."
       - name: adj_close
         description: "Giá đóng cửa đã điều chỉnh theo cổ tức và các sự kiện chia tách."
+        data_tests:
+          - not_null
       - name: volume
         description: "Khối lượng giao dịch của cổ phiếu trong phiên."
       - name: return_1d
-        description: "Lợi suất sinh lợi trong 1 phiên giao dịch, tính từ giá đóng cửa phiên hiện tại so với phiên liền trước."
-
+        description: "Lợi suất trong 1 phiên giao dịch liền kề; NULL nếu là phiên đầu hoặc thiếu phiên liền trước."
+      - name: return_5d
+        description: "Lợi suất tích lũy trong 5 phiên giao dịch liên tiếp."
+      - name: return_20d
+        description: "Lợi suất tích lũy trong 20 phiên giao dịch liên tiếp."
+      - name: ma_5
+        description: "Giá đóng cửa điều chỉnh trung bình trong 5 phiên gần nhất."
+      - name: ma_20
+        description: "Giá đóng cửa điều chỉnh trung bình trong 20 phiên gần nhất, phản ánh xu hướng giá trung hạn."
+      - name: ma_50
+        description: "Giá đóng cửa điều chỉnh trung bình trong 50 phiên gần nhất, phản ánh xu hướng giá dài hạn."
+      - name: rsi_14
+        description: "Chỉ số Relative Strength Index (RSI) chu kỳ 14 phiên, đo lường động lượng tăng giảm của giá (0–100)."
+      - name: macd
+        description: "Hiệu số giữa EMA12 và EMA26, phản ánh động lượng xu hướng giá."
+      - name: macd_signal
+        description: "Đường EMA9 của MACD, dùng để xác định tín hiệu cắt."
+      - name: volatility_20d
+        description: "Độ biến động lợi suất trong 20 phiên giao dịch liên tiếp (độ lệch chuẩn mẫu của return_1d)."
+      - name: bb_upper_20
+        description: "Dải Bollinger trên (MA20 + 2 * độ lệch chuẩn giá 20 phiên)."
+      - name: bb_lower_20
+        description: "Dải Bollinger dưới (MA20 - 2 * độ lệch chuẩn giá 20 phiên)."
+      - name: volume_ma_20
+        description: "Khối lượng giao dịch trung bình trong 20 phiên gần nhất."
+      - name: computed_at
+        description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng."
 
   - name: mart_stock_features
-    description: "Bảng tổng hợp các đặc trưng (features) kỹ thuật của cổ phiếu, phục vụ cho việc phân tích và dự đoán xu hướng giá."
+    description: "Dataset phục vụ huấn luyện và inference mô hình dự báo lợi suất phiên giao dịch kế tiếp (t+1). Cần loại các dòng target_return_t1 IS NULL khi training và giữ lại khi inference."
     columns:
       - name: symbol
         description: "Mã định danh cổ phiếu."
         data_tests:
           - not_null
       - name: date
-        description: "Ngày giao dịch của cổ phiếu."
+        description: "Ngày giao dịch t của bộ đặc trưng."
         data_tests:
           - not_null
       - name: feature_version
-        description: "Phiên bản của bộ quy tắc tính toán feature, dùng để quản lý và phân biệt các phiên bản đặc trưng trong quá trình phát triển mô hình."
+        description: "Phiên bản của bộ quy tắc tính toán feature."
+        data_tests:
+          - not_null
+      - name: sector
+        description: "Ngành kinh doanh của công ty từ dim_stock_info."
       - name: return_1d
-        description: "Tỷ suất sinh lợi trong 1 phiên giao dịch, tính từ giá đóng cửa phiên hiện tại so với phiên liền trước."
+        description: "Tỷ suất sinh lợi trong 1 phiên tại ngày t."
       - name: return_lag_1
-        description: "Giá trị return_1d của phiên giao dịch trước đó (t-1)."
+        description: "Giá trị return_1d của phiên giao dịch t-1."
       - name: return_lag_2
-        description: "Giá trị return_1d của phiên giao dịch cách 2 phiên trước đó (t-2)."
+        description: "Giá trị return_1d của phiên giao dịch t-2."
       - name: return_lag_3
-        description: "Giá trị return_1d của phiên giao dịch cách 3 phiên trước đó (t-3)."
+        description: "Giá trị return_1d của phiên giao dịch t-3."
       - name: return_lag_5
-        description: "Giá trị return_1d của phiên giao dịch cách 5 phiên trước đó (t-5)."
+        description: "Giá trị return_1d của phiên giao dịch t-5."
       - name: return_5d
-        description: "Tỷ suất sinh lợi tích lũy trong 5 phiên giao dịch gần nhất, phản ánh xu hướng biến động giá ngắn hạn."
+        description: "Tỷ suất sinh lợi tích lũy trong 5 phiên giao dịch gần nhất tính đến ngày t."
       - name: close_to_ma_5
-        description: "Tỷ lệ chênh lệch giữa giá đóng cửa và đường trung bình động 5 phiên, phản ánh vị trí giá so với xu hướng ngắn hạn."
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa điều chỉnh và MA5: (adj_close / ma_5) - 1."
       - name: close_to_ma_20
-        description: "Tỷ lệ chênh lệch giữa giá đóng cửa và đường trung bình động 20 phiên, phản ánh vị trí giá so với xu hướng trung hạn."
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa điều chỉnh và MA20: (adj_close / ma_20) - 1."
       - name: close_to_ma_50
-        description: "Tỷ lệ chênh lệch giữa giá đóng cửa và đường trung bình động 50 phiên, phản ánh vị trí giá so với xu hướng dài hạn."
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa điều chỉnh và MA50: (adj_close / ma_50) - 1."
       - name: rsi_14
-        description: "Chỉ số Relative Strength Index (RSI) chu kỳ 14 phiên, đo lường động lượng tăng giảm của giá, thường nằm trong khoảng 0–100." 
-      - name : macd_hist_pct
-        description: "Histogram của chỉ báo MACD được chuẩn hóa theo tỷ lệ phần trăm, phản ánh sự chênh lệch giữa MACD và đường Signal."
+        description: "Chỉ số Relative Strength Index (RSI) chu kỳ 14 phiên (0–100)."
+      - name: macd_hist_pct
+        description: "Histogram MACD chuẩn hóa theo giá đóng cửa điều chỉnh: (macd - macd_signal) / adj_close."
       - name: volatility_20d
-        description: "Độ biến động của lợi suất trong 20 phiên giao dịch gần nhất, thường được tính bằng độ lệch chuẩn của return_1d."
+        description: "Độ biến động lợi suất trong 20 phiên liên tiếp."
       - name: volume_ratio_20d
-        description: "Tỷ lệ khối lượng giao dịch phiên hiện tại so với khối lượng giao dịch trung bình 20 phiên, phản ánh mức độ bất thường của thanh khoản."
+        description: "Tỷ lệ khối lượng giao dịch phiên t so với khối lượng trung bình 20 phiên."
       - name: day_of_week
-        description: "Thứ trong tuần của ngày giao dịch, được mã hóa thành giá trị số để mô hình nhận diện yếu tố mùa vụ theo ngày."
+        description: "Thứ trong tuần của ngày giao dịch t (1 = Thứ Hai .. 7 = Chủ Nhật)."
+      - name: target_date
+        description: "Ngày giao dịch kế tiếp (t+1) theo lịch giao dịch dim_trading_calendars. Không dùng làm feature."
+        data_tests:
+          - not_null
       - name: target_return_t1
-        description: "Biến mục tiêu (target), biểu thị tỷ suất sinh lợi của phiên giao dịch kế tiếp (t+1). Giá trị NULL khi chưa có hoặc thiếu dữ liệu phiên kế tiếp. Không được sử dụng làm feature đầu vào."
+        description: "Biến mục tiêu (target): lợi suất của phiên giao dịch kế tiếp (t+1). NULL khi chưa có hoặc thiếu dữ liệu phiên t+1. Không dùng làm feature."
       - name: computed_at
-        description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng, sử dụng múi giờ hệ thống ClickHouse." 
+        description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng."
 
+  - name: mart_prediction_evaluation
+    description: "View đối chiếu kết quả dự báo phiên t+1 với dữ liệu thực tế để tính sai số giá, sai số lợi suất và độ chính xác hướng."
+    columns:
+      - name: model_run_id
+        description: "UUID định danh lần chạy huấn luyện/suy luận của mô hình."
+        data_tests:
+          - not_null
+      - name: symbol
+        description: "Mã định danh cổ phiếu."
+        data_tests:
+          - not_null
+      - name: as_of_date
+        description: "Ngày t dùng để tạo dự báo."
+        data_tests:
+          - not_null
+      - name: target_date
+        description: "Ngày giao dịch t+1 được dự báo."
+        data_tests:
+          - not_null
+      - name: prediction_type
+        description: "Loại dự báo: backtest hoặc live."
+      - name: base_close
+        description: "Giá đóng cửa tại ngày as_of_date (t) làm mốc tính giá dự báo."
+      - name: predicted_return
+        description: "Lợi suất dự báo cho phiên t+1."
+      - name: actual_return
+        description: "Lợi suất thực tế của phiên t+1."
+      - name: predicted_close
+        description: "Giá đóng cửa dự báo cho phiên t+1."
+      - name: actual_close
+        description: "Giá đóng cửa thực tế quy về cùng mặt bằng base_close: base_close * (1 + actual_return)."
+      - name: abs_error
+        description: "Sai số tuyệt đối về giá: |predicted_close - actual_close|."
+      - name: squared_error
+        description: "Bình phương sai số về giá: (predicted_close - actual_close)^2."
+      - name: abs_pct_error
+        description: "Sai số phần trăm tuyệt đối: abs_error / actual_close."
+      - name: abs_return_error
+        description: "Sai số tuyệt đối về lợi suất: |predicted_return - actual_return|."
+      - name: squared_return_error
+        description: "Bình phương sai số về lợi suất: (predicted_return - actual_return)^2."
+      - name: is_direction_correct
+        description: "Cờ đúng hướng tăng/giảm (1 nếu sign(predicted_return) = sign(actual_return), ngược lại 0)."
 
-  # - name : mart_prediction_evaluation
-  #   description: "Bảng tổng hợp kết quả đánh giá hiệu suất dự đoán của mô hình, bao gồm các chỉ số như độ chính xác, độ nhạy, độ đặc hiệu và AUC."
-  #   columns:
-  #     - name: model_name
-  #       description: "Tên của mô hình dự đoán được đánh giá."
-  #       data_tests:
-  #         - not_null
-  #     - name: evaluation_date
-  #       description: "Ngày thực hiện đánh giá hiệu suất của mô hình."
-  #       data_tests:
-  #         - not_null
-  #     - name: accuracy
-  #       description: "Độ chính xác của mô hình, tính bằng tỷ lệ dự đoán đúng trên tổng số dự đoán."
-  #     - name: precision
-  #       description: "Độ chính xác (precision) của mô hình, tính bằng tỷ lệ dự đoán đúng trong số các dự đoán dương tính."
-  #     - name: recall
-  #       description: "Độ nhạy (recall) của mô hình, tính bằng tỷ lệ dự đoán đúng trong số các trường hợp dương tính thực sự."
-  #     - name: f1_score
-  #       description: "Điểm F1 của mô hình, là trung bình điều hòa giữa precision và recall."
-  #     - name: auc
-  #       description: "Diện tích dưới đường cong ROC (AUC), phản ánh khả năng phân biệt giữa các lớp của mô hình."
-  #     - name: log_loss
-  #       description: "Hàm mất mát logarit (log loss) của mô hình, đo lường mức độ không chắc chắn trong dự đoán xác suất."  
-  #     - name: computed_at
-  #       description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng, sử dụng múi giờ hệ thống ClickHouse."
+  - name: mart_model_comparison
+    description: "Bảng tổng hợp các chỉ số đánh giá (MAE, RMSE, MAPE, R², Directional Accuracy) theo từng model_run_id, prediction_type và symbol để so sánh mô hình trên Superset."
+    columns:
+      - name: model_run_id
+        description: "UUID định danh lần chạy của mô hình."
+        data_tests:
+          - not_null
+      - name: prediction_type
+        description: "Loại dự báo: backtest hoặc live."
+        data_tests:
+          - not_null
+      - name: symbol
+        description: "Mã định danh cổ phiếu."
+        data_tests:
+          - not_null
+      - name: n_predictions
+        description: "Số lượng dự báo đã có kết quả thực tế được đánh giá."
+      - name: min_target_date
+        description: "Ngày target_date sớm nhất trong tập đánh giá."
+      - name: max_target_date
+        description: "Ngày target_date muộn nhất trong tập đánh giá."
+      - name: mae
+        description: "Mean Absolute Error của giá dự báo."
+      - name: rmse
+        description: "Root Mean Squared Error của giá dự báo."
+      - name: mape
+        description: "Mean Absolute Percentage Error của giá dự báo."
+      - name: r2_price
+        description: "Hệ số xác định R² trên giá đóng cửa thực tế quy đổi."
+      - name: return_mae
+        description: "Mean Absolute Error của lợi suất dự báo."
+      - name: return_rmse
+        description: "Root Mean Squared Error của lợi suất dự báo."
+      - name: r2_return
+        description: "Hệ số xác định R² trên lợi suất thực tế."
+      - name: directional_accuracy
+        description: "Tỷ lệ dự báo đúng chiều tăng/giảm của lợi suất."
+      - name: computed_at
+        description: "Thời điểm bảng so sánh mô hình được tính toán."

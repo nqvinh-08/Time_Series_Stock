@@ -1,10 +1,56 @@
-
 version: 2
 
 models:
   # [int_stock_features]
   - name: int_stock_features
-    description: "Bảng chứa các đặc trưng đầu vào phục vụ phân tích và dự đoán giá cổ phiếu."
+    description: "Bảng chứa các đặc trưng đầu vào tại thời điểm đóng cửa phiên t phục vụ phân tích và dự báo giá cổ phiếu phiên t+1."
+    columns:
+      - name: symbol
+        description: "Mã định danh cổ phiếu."
+        data_tests:
+          - not_null
+      - name: date
+        description: "Ngày giao dịch của cổ phiếu."
+        data_tests:
+          - not_null
+      - name: feature_version
+        description: "Phiên bản bộ feature, dùng để phân biệt các cách tính hoặc cấu hình feature."
+        data_tests:
+          - not_null
+      - name: return_1d
+        description: "Lợi suất 1 phiên giao dịch, tính bằng (giá hiện tại / giá phiên giao dịch liền trước) - 1; NULL nếu thiếu phiên liền trước."
+      - name: return_lag_1
+        description: "Lợi suất 1 phiên tại phiên giao dịch t-1 (kiểm tra đúng 1 phiên theo trading_day_seq)."
+      - name: return_lag_2
+        description: "Lợi suất 1 phiên tại phiên giao dịch t-2 (kiểm tra đúng 2 phiên theo trading_day_seq)."
+      - name: return_lag_3
+        description: "Lợi suất 1 phiên tại phiên giao dịch t-3 (kiểm tra đúng 3 phiên theo trading_day_seq)."
+      - name: return_lag_5
+        description: "Lợi suất 1 phiên tại phiên giao dịch t-5 (kiểm tra đúng 5 phiên theo trading_day_seq)."
+      - name: return_5d
+        description: "Lợi suất 5 phiên giao dịch, tính bằng (giá hiện tại / giá cách 5 phiên) - 1; NULL nếu thiếu phiên trong cửa sổ."
+      - name: close_to_ma_5
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa điều chỉnh và MA5: (adj_close / ma_5) - 1."
+      - name: close_to_ma_20
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa điều chỉnh và MA20: (adj_close / ma_20) - 1."
+      - name: close_to_ma_50
+        description: "Tỷ lệ chênh lệch giữa giá đóng cửa điều chỉnh và MA50: (adj_close / ma_50) - 1."
+      - name: rsi_14
+        description: "Chỉ số sức mạnh tương đối trong 14 phiên, dao động từ 0 đến 100, giúp đánh giá trạng thái quá mua hoặc quá bán."
+      - name: macd_hist_pct
+        description: "Tỷ lệ phần trăm của MACD Histogram chuẩn hóa theo giá đóng cửa điều chỉnh: (macd - macd_signal) / adj_close."
+      - name: volatility_20d
+        description: "Độ lệch chuẩn lợi suất trong 20 phiên liên tiếp, phản ánh mức độ biến động giá."
+      - name: volume_ratio_20d
+        description: "Tỷ lệ khối lượng giao dịch hiện tại so với khối lượng trung bình trong 20 phiên gần nhất."
+      - name: day_of_week
+        description: "Thứ trong tuần (1 = Thứ Hai .. 7 = Chủ Nhật), giúp mô hình nhận diện tính mùa vụ theo ngày."
+      - name: computed_at
+        description: "Thời điểm dữ liệu được tính toán và lưu vào bảng feature."
+
+  # [int_stock_returns]
+  - name: int_stock_returns
+    description: "Bảng tính lợi suất cổ phiếu theo các khung 1, 5, 20 phiên giao dịch hợp lệ theo lịch giao dịch."
     columns:
       - name: date
         description: "Ngày giao dịch của cổ phiếu."
@@ -14,8 +60,41 @@ models:
         description: "Mã định danh cổ phiếu."
         data_tests:
           - not_null
-      - name: feature_version
-        description: "Phiên bản bộ feature, dùng để phân biệt các cách tính hoặc cấu hình feature."
+      - name: trading_day_seq
+        description: "Số thứ tự ngày giao dịch liên tục từ dim_trading_calendars, dùng để kiểm tra liên tục phiên."
+        data_tests:
+          - not_null
+      - name: prev_date
+        description: "Ngày giao dịch gần nhất trước đó có dữ liệu của cùng mã cổ phiếu."
+      - name: adj_close
+        description: "Giá đóng cửa đã điều chỉnh theo cổ tức và các sự kiện chia tách."
+        data_tests:
+          - not_null
+      - name: prev_adj_close
+        description: "Giá đóng cửa điều chỉnh của phiên giao dịch liền trước; NULL nếu là phiên đầu hoặc bị thiếu phiên liền trước."
+      - name: return_1d
+        description: "Lợi suất 1 phiên, tính bằng (giá hiện tại / giá phiên liền trước) - 1; NULL nếu thiếu phiên liền trước."
+      - name: log_return_1d
+        description: "Lợi suất logarit 1 phiên, tính bằng log(giá hiện tại / giá phiên liền trước); NULL nếu thiếu phiên liền trước hoặc giá <= 0."
+      - name: return_5d
+        description: "Lợi suất 5 phiên giao dịch liên tiếp, tính bằng (giá hiện tại / giá cách 5 phiên) - 1."
+      - name: return_20d
+        description: "Lợi suất 20 phiên giao dịch liên tiếp, tính bằng (giá hiện tại / giá cách 20 phiên) - 1."
+      - name: computed_at
+        description: "Thời điểm dữ liệu được tính toán và nạp vào kho dữ liệu."
+
+  # [int_stock_indicators]
+  - name: int_stock_indicators
+    description: "Bảng chứa các chỉ báo kỹ thuật, phục vụ phân tích xu hướng, động lượng và biến động giá cổ phiếu."
+    columns:
+      - name: symbol
+        description: "Mã định danh cổ phiếu."
+        data_tests:
+          - not_null
+      - name: date
+        description: "Ngày giao dịch của cổ phiếu."
+        data_tests:
+          - not_null
       - name: ma_5
         description: "Giá đóng cửa điều chỉnh trung bình trong 5 phiên gần nhất."
       - name: ma_20
@@ -29,84 +108,64 @@ models:
       - name: macd
         description: "Hiệu số giữa EMA12 và EMA26, dùng để nhận biết xu hướng và động lượng giá."
       - name: macd_signal
-        description: "Đường EMA9 của MACD, dùng để so sánh với MACD nhằm nhận biết tín hiệu mua hoặc bán."
-      - name: rsi_14
-        description: "Chỉ số sức mạnh tương đối trong 14 phiên, dao động từ 0 đến 100, giúp đánh giá trạng thái quá mua hoặc quá bán."
-      - name: volatility_20
-        description: "Độ lệch chuẩn lợi suất trong 20 phiên, phản ánh mức độ biến động giá."
-      - name: bb_upper_20
-        description: "Dải Bollinger trên, bằng MA20 cộng 2 lần độ lệch chuẩn giá trong 20 phiên."
-      - name: bb_lower_20
-        description: "Dải Bollinger dưới, bằng MA20 trừ 2 lần độ lệch chuẩn giá trong 20 phiên."
-      - name: volume_ma_20
-        description: "Khối lượng giao dịch trung bình trong 20 phiên gần nhất."
-
-
-  # [int_stock_returns]
-  - name: int_stock_returns
-    description: "Bảng tính lợi suất cổ phiếu theo nhiều khoảng thời gian."
-    columns:
-      - name: date
-        description: "Ngày giao dịch của cổ phiếu."
-        data_tests:
-          - not_null
-      - name: symbol
-        description: "Mã định danh cổ phiếu."
-        data_tests:
-          - not_null
-      - name: prev_date
-        description: "Ngày giao dịch gần nhất trước đó của cùng mã cổ phiếu."
-      - name: adj_close
-        description: "Giá đóng cửa đã điều chỉnh theo cổ tức và các sự kiện chia tách."
-        data_tests:
-          - not_null
-      - name: prev_adj_close
-        description: "Giá đóng cửa điều chỉnh của phiên giao dịch trước."
-      - name: return_1d
-        description: "Lợi suất 1 phiên, tính bằng (giá hiện tại / giá phiên trước) - 1."
-      - name: return_5d
-        description: "Lợi suất 5 phiên, tính bằng (giá hiện tại / giá cách 5 phiên) - 1."
-      - name: return_20d
-        description: "Lợi suất 20 phiên, tính bằng (giá hiện tại / giá cách 20 phiên) - 1."
-      - name: ingested_at
-        description: "Thời điểm dữ liệu được nạp vào kho dữ liệu."
-
-
-  # [int_stock_indicators]
-  - name: int_stock_indicators
-    description: "Bảng chứa các chỉ báo kỹ thuật, phục vụ phân tích xu hướng, động lượng và biến động giá cổ phiếu."
-    columns:
-      - name: date
-        description: "Ngày giao dịch của cổ phiếu."
-        data_tests:
-          - not_null
-      - name: symbol
-        description: "Mã định danh cổ phiếu."
-        data_tests:
-          - not_null
-      - name: ma_5
-        description: "Giá đóng cửa điều chỉnh trung bình trong 5 phiên gần nhất."
-      - name: ma_20
-        description: "Giá đóng cửa điều chỉnh trung bình trong 20 phiên gần nhất."
-      - name: ma_50
-        description: "Giá đóng cửa điều chỉnh trung bình trong 50 phiên gần nhất."
-      - name: ema_12
-        description: "Giá trung bình lũy thừa 12 phiên, ưu tiên dữ liệu giá gần nhất."
-      - name: ema_26
-        description: "Giá trung bình lũy thừa 26 phiên, phản ánh xu hướng giá dài hơn EMA12."
-      - name: macd
-        description: "Hiệu số giữa EMA12 và EMA26, giúp nhận biết xu hướng và động lượng giá."
-      - name: macd_signal
         description: "Đường EMA9 của MACD, dùng để xác định tín hiệu khi MACD cắt lên hoặc xuống đường này."
       - name: rsi_14
         description: "Chỉ số sức mạnh tương đối 14 phiên, dao động từ 0 đến 100, hỗ trợ nhận biết quá mua hoặc quá bán."
-      - name: volatility_20
-        description: "Độ lệch chuẩn lợi suất 20 phiên, cho biết mức độ biến động của cổ phiếu."
+      - name: volatility_20d
+        description: "Độ lệch chuẩn lợi suất 20 phiên liên tiếp, cho biết mức độ biến động của cổ phiếu."
       - name: bb_upper_20
         description: "Dải Bollinger trên, bằng MA20 cộng 2 lần độ lệch chuẩn giá 20 phiên."
       - name: bb_lower_20
         description: "Dải Bollinger dưới, bằng MA20 trừ 2 lần độ lệch chuẩn giá 20 phiên."
       - name: volume_ma_20
         description: "Khối lượng giao dịch trung bình trong 20 phiên gần nhất."
-      - name: ingested_at
-        description: "Thời điểm dữ liệu được nạp vào kho dữ liệu."
+      - name: computed_at
+        description: "Thời điểm dữ liệu được tính toán."
+
+  # [dim_stock_info]
+  - name: dim_stock_info
+    description: "Bảng chứa thông tin cơ bản mới nhất của từng mã cổ phiếu."
+    columns:
+      - name: symbol
+        description: "Mã định danh cổ phiếu."
+        data_tests:
+          - not_null
+          - unique
+      - name: company_name
+        description: "Tên đầy đủ của công ty phát hành cổ phiếu."
+      - name: sector
+        description: "Ngành kinh doanh chính của công ty."
+      - name: industry
+        description: "Ngành nghề cụ thể mà công ty hoạt động."
+      - name: country
+        description: "Quốc gia nơi công ty được thành lập hoặc hoạt động chính."
+      - name: exchange
+        description: "Sàn giao dịch nơi cổ phiếu được niêm yết."
+      - name: currency
+        description: "Loại tiền tệ mà cổ phiếu được giao dịch."
+      - name: website
+        description: "Trang web chính thức của công ty."
+      - name: market_cap
+        description: "Vốn hóa thị trường của công ty (tính bằng USD)."
+      - name: description
+        description: "Mô tả ngắn gọn về công ty và hoạt động kinh doanh."
+      - name: computed_at
+        description: "Thời điểm dữ liệu được nạp vào bảng."
+
+seeds:
+  - name: dim_trading_calendars
+    description: "Bảng lịch giao dịch, xác định các ngày giao dịch hợp lệ và các ngày nghỉ lễ."
+    columns:
+      - name: calendar_date
+        description: "Ngày trong lịch, bao gồm cả ngày giao dịch và ngày nghỉ."
+        data_tests:
+          - not_null
+          - unique
+      - name: is_trading_day
+        description: "Cờ chỉ ra liệu ngày này có phải là ngày giao dịch hay không (1 = có, 0 = không)."
+      - name: trading_day_seq
+        description: "Số thứ tự liên tục của ngày giao dịch, giúp kiểm tra các phiên liền kề không bị thiếu dữ liệu."
+      - name: prev_trading_date
+        description: "Ngày giao dịch gần nhất trước đó, dùng để kiểm tra liên tục phiên khi tính lợi suất."
+      - name: next_trading_date
+        description: "Ngày giao dịch tiếp theo, hỗ trợ lập kế hoạch và dự báo t+1."

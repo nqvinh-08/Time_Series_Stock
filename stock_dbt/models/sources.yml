@@ -21,6 +21,3 @@ sources:
           freshness:
             warn_after: {count: 2, period: day}
             error_after: {count: 4, period: day}
-      - name: product_skus
-        config: 
-          freshness: null

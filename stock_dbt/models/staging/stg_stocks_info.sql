@@ -9,6 +9,6 @@ select
     website, -- Trang web chính thức của công ty
     market_cap, -- Vốn hóa thị trường của công ty (tính bằng USD)
     description, -- Mô tả ngắn gọn về công ty và hoạt động kinh doanh của nó
-    loaded_at as raw_loaded_at, -- Thời điểm dữ liệu được tải vào hệ thống
+    ingested_at as raw_loaded_at, -- Thời điểm dữ liệu được tải vào hệ thống
     now() as stg_processed_at -- Thời điểm dữ liệu được xử lý trong giai đoạn staging
 from {{ source('raw', 'raw_stocks_info') }}
