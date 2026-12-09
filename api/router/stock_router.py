@@ -2,7 +2,9 @@ import logging
 import jwt
 import os
 from fastapi import APIRouter, HTTPException,Header
-from business_data.services.stock_service import get_stocks_data , post_user_data, post_register_user, login_google
+from business_data.services.stock_service import (
+    get_stocks_data , post_user_data, post_register_user, login_google
+)
 from datetime import datetime, timedelta
 import dotenv
 from pydantic import BaseModel
@@ -131,5 +133,15 @@ async def index(
     return {
         "username": payload["username"],
         "stocks": stocks
+    }
+
+#SYMBOLS /GET
+@stock_router.get("/symbols")
+async def list_symbols(authorization: str | None = Header(None)):
+    """Trả danh sách mã cổ phiếu hiện có trong hệ thống."""
+    payload = _verify_token(authorization)
+    return {
+        "username": payload["username"],
+        "symbols": get_available_symbols(),
     }
 

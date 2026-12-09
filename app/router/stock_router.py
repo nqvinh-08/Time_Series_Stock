@@ -15,6 +15,15 @@ API_URL= os.getenv("API_URL")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 
+
+
+def _auth_header(request: Request) -> dict[str, str]:
+    token = request.cookies.get("access_token")
+    if not token:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
+
+
 # REGISTER /GET
 @stock_router.get("/register")
 async def register_page(request:Request):
@@ -241,3 +250,51 @@ async def index(request: Request):
         logger.error(f"loi lay stocks: {str(e)}", exc_info=True)
         raise
 
+@stock_router.get("/logout")
+async def logout():
+    response = RedirectResponse(url="/login", status_code=302)
+    response.delete_cookie("access_token")
+    return response
+
+
+@stock_router.get("/proxy/symbols")
+async def proxy_symbols(request: Request):
+    resp = requests.get(f"{API_URL}/symbols", headers=_auth_header(request), timeout=15)
+    return JSONResponse(status_code=resp.status_code, content=resp.json())
+
+
+@stock_router.get("/proxy/stocks")
+async def proxy_stocks(
+    request: Request,
+    symbol: str | None = None,
+    fromDate: str | None = None,
+    toDate: str | None = None,
+):
+    params = {k: v for k, v in {"symbol": symbol, "fromDate": fromDate, "toDate": toDate}.items() if v}
+    resp = requests.get(f"{API_URL}/stocks", params=params, headers=_auth_header(request), timeout=20)
+    return JSONResponse(status_code=resp.status_code, content=resp.json())
+
+
+@stock_router.get("/proxy/forecasts/live")
+async def proxy_live_forecasts(request: Request, symbol: str | None = None):
+    params = {"symbol": symbol} if symbol else {}
+    resp = requests.get(f"{API_URL}/forecasts/live", params=params, headers=_auth_header(request), timeout=20)
+    return JSONResponse(status_code=resp.status_code, content=resp.json())
+
+
+@stock_router.get("/proxy/forecasts/comparison")
+async def proxy_comparison(request: Request, symbol: str | None = None):
+    params = {"symbol": symbol} if symbol else {}
+    resp = requests.get(f"{API_URL}/forecasts/comparison", params=params, headers=_auth_header(request), timeout=20)
+    return JSONResponse(status_code=resp.status_code, content=resp.json())
+
+
+@stock_router.get("/proxy/forecasts/backtest/{symbol}")
+async def proxy_backtest(request: Request, symbol: str, model_name: str = "xgboost"):
+    resp = requests.get(
+        f"{API_URL}/forecasts/backtest/{symbol}",
+        params={"model_name": model_name},
+        headers=_auth_header(request),
+        timeout=20,
+    )
+    return JSONResponse(status_code=resp.status_code, content=resp.json())

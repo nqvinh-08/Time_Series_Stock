@@ -1,0 +1,46 @@
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --border: #334155;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --positive: #22c55e;
+  --negative: #ef4444;
+}
+* { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 28px; background: var(--card); border-bottom: 1px solid var(--border);
+}
+header h1 { margin: 0; font-size: 1.25rem; }
+.btn {
+  background: var(--accent); color: #0f172a; border: none; padding: 8px 16px;
+  border-radius: 6px; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+.container { max-width: 1280px; margin: 24px auto; padding: 0 20px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 20px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 0.85rem; color: var(--muted); }
+select, input {
+  background: var(--card); color: var(--text); border: 1px solid var(--border);
+  padding: 8px 12px; border-radius: 6px;
+}
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+}
+.card h3 { margin: 0 0 8px 0; font-size: 0.95rem; color: var(--muted); text-transform: uppercase; }
+.price { font-size: 1.5rem; font-weight: 700; }
+.pos { color: var(--positive); }
+.neg { color: var(--negative); }
+.grid-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px; }
+@media (max-width: 900px) { .grid-charts { grid-template-columns: 1fr; } }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+th { color: var(--muted); font-weight: 600; }
+.auth-box { max-width: 380px; margin: 90px auto; background: var(--card); padding: 28px; border-radius: 10px; border: 1px solid var(--border); }
+.auth-box input { width: 100%; margin-bottom: 14px; }
+.error { color: var(--negative); margin-bottom: 12px; font-size: 0.9rem; }

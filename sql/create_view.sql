@@ -1,11 +1,13 @@
-create materialized view mv_stock_analysis
-to mart_stock
-as 
-select 
-	datetime,
-	round(
-		(close-open)*100.0 / open ,2
-	) as daily_return,
-	avg(high -low) as avg_range
-from stock_db.stocks
-group by datetime,close,open,high,low
+CREATE VIEW IF NOT EXISTS stock.v_latest_stock_prices AS
+SELECT
+    symbol,
+    date,
+    open,
+    high,
+    low,
+    close,
+    adj_close,
+    volume
+FROM stock.raw_stocks FINAL
+ORDER BY symbol, date DESC
+LIMIT 1 BY symbol;

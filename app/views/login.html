@@ -1,34 +1,24 @@
 <!DOCTYPE html>
-<html lang ="vi">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-        <title>trang dang nhap </title>
-    </head>
-    <body>
-        <form 
-            id="form-login"
-            method="POST"
-            action="/login">
-            <label>Ten </label>
-            <input 
-                type="text"
-                name="username" 
-                id="username"
-                required> 
-            <br>
-            <label>mat khau:</label>
-            <input 
-                type="password"
-                name="password" 
-                id="password"     
-                required> 
-            <br>
-            <button 
-                type="submit">Dang nhap
-            </button>
-            <a href="/login/google">
-                Đăng nhập bằng Google
-            </a>
-    </body>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Đăng nhập - Stock Forecasting</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="auth-box">
+    <h2>Đăng nhập hệ thống</h2>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post" action="/login">
+      <label>Tên đăng nhập</label>
+      <input type="text" name="username" required />
+      <label>Mật khẩu</label>
+      <input type="password" name="password" required />
+      <button class="btn" type="submit" style="width:100%">Đăng nhập</button>
+    </form>
+    <p style="margin-top:14px; color:#94a3b8; font-size:0.9rem;">
+      Chưa có tài khoản? <a href="/register" style="color:#38bdf8;">Đăng ký ngay</a>
+    </p>
+  </div>
+</body>
 </html>

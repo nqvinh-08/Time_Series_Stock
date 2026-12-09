@@ -1,62 +1,76 @@
 <!DOCTYPE html>
-<html lang ="vi">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-        <title>trang chu</title>
-    </head>
-    <body>
-        <form 
-            id="form-search"
-            method="GET"
-            action="/">
-            <label>From date </label>
-            <input 
-                type="text"
-                name="fromDate" 
-                id="fromDate"
-                value=""> 
-            <br>
-            <label>To Date:</label>
-            <input 
-                type="text"
-                name="toDate" 
-                id="toDate"     
-                value=""> 
-            <br>
-            <button 
-                type="submit">Tim
-            </button>
-        <table>
-            <thead>
-                <tr>
-                    <th>STT</th>
-                    <th>Tên công ty</th>
-                    <th>Giá lúc open</th>
-                    <th>Giá high</th>
-                    <th>Giá low</th>
-                    <th>Giá lúc đóng</th>
-                    <th>Volume</th>
-                    <th>Date</th>
-                </tr>
-            </thead>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Stock Forecasting T+1 Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Stock Forecasting T+1 · ARIMA · XGBoost · RNN · LSTM</h1>
+    <a class="btn btn-secondary" href="/logout">Đăng xuất</a>
+  </header>
 
-            <tbody>
-                {% for item in stocks %}
-                <tr>
-                    <td>{{ loop.index }}</td>
-                    <td>{{ item.symbol }}</td>
-                    <td>{{ item.open }}</td>
-                    <td>{{ item.high }}</td>
-                    <td>{{ item.low }}</td>
-                    <td>{{ item.close }}</td>
-                    <td>{{ item.volume }}</td>
-                    <td>{{ item.datetime }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        
-    </body>
-    <script src="../static/script.js"></script>
-</html>    
+  <div class="container">
+    <div class="controls">
+      <div class="field">
+        <label for="symbolSelect">Mã cổ phiếu</label>
+        <select id="symbolSelect"></select>
+      </div>
+      <div class="field">
+        <label for="modelSelect">Mô hình Backtest</label>
+        <select id="modelSelect">
+          <option value="xgboost">XGBoost</option>
+          <option value="lstm">LSTM</option>
+          <option value="rnn">RNN</option>
+          <option value="arima">ARIMA</option>
+          <option value="baseline_zero">Baseline (Last Value)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="fromDate">Từ ngày</label>
+        <input id="fromDate" type="date" />
+      </div>
+      <div class="field">
+        <label for="toDate">Đến ngày</label>
+        <input id="toDate" type="date" />
+      </div>
+      <button id="refreshBtn" class="btn">Cập nhật Dashboard</button>
+    </div>
+
+    <div id="liveCards" class="grid-cards"></div>
+
+    <div class="grid-charts">
+      <div class="card">
+        <h3>Lịch sử giá đóng cửa</h3>
+        <canvas id="historyChart" height="140"></canvas>
+      </div>
+      <div class="card">
+        <h3>Backtest: Giá thực tế vs Giá dự báo T+1</h3>
+        <canvas id="backtestChart" height="140"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Bảng so sánh hiệu năng mô hình (Walk-Forward Validation)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Mô hình</th>
+            <th>Số phiên</th>
+            <th>MAE ($)</th>
+            <th>RMSE ($)</th>
+            <th>MAPE (%)</th>
+            <th>R² (Giá)</th>
+            <th>Đúng hướng (%)</th>
+          </tr>
+        </thead>
+        <tbody id="comparisonBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>

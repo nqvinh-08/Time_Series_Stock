@@ -21,89 +21,59 @@
 
 ## Project Structure
 
-> Cấu trúc mục tiêu của dự án dự báo giá cổ phiếu ngày T+1. Các mục ghi `[dự kiến]` chưa có trong mã nguồn hiện tại.
-
-```text
-stock_forecasting/
-├── api/                         # Backend REST API FastAPI
-│   ├── main_api.py              # Tạo app và đăng ký router
-│   └── router/
-│       ├── stock_router.py      # CRUD cổ phiếu và dữ liệu người dùng
-│       └── forecast_router.py   # [Dự kiến] Endpoint dự báo T+1
-├── app/                         # Web frontend FastAPI
-│   ├── main_app.py              # Tạo app web và đăng ký route
-│   ├── router/
-│   │   └── stock_router.py      # Route render trang và gọi API
-│   ├── views/
-│   │   ├── index.html           # Trang dashboard chính
-│   │   ├── login.html           # Trang đăng nhập
-│   │   └── register.html        # Trang đăng ký
-│   └── static/
-│       └── script.js            # JavaScript phía trình duyệt
-├── business_data/               # Tầng dữ liệu và logic nghiệp vụ
-│   ├── config_db/
-│   │   └── database_clickhouse.py
-│   ├── etl/
-│   │   ├── load_raw_stocks.py   # Tải dữ liệu OHLCV cổ phiếu
-│   │   └── load_raw_stocks_info.py
-│   ├── forecasting/             # [Dự kiến] Pipeline dự báo T+1
-│   │   ├── dataset.py           # Tạo cặp feature và target T+1
-│   │   ├── features.py          # Lag, return, rolling và chỉ báo kỹ thuật
-│   │   ├── split.py             # Chia train/validation/test theo thời gian
-│   │   ├── models/
-│   │   │   ├── baseline.py      # Baseline: Last Value, Moving Average
-│   │   │   ├── ml_models.py     # Random Forest, XGBoost hoặc LightGBM
-│   │   │   └── train_models.py  # Huấn luyện và lưu model
-│   │   ├── evaluation/
-│   │   │   ├── backtest.py      # Walk-forward validation
-│   │   │   └── metrics.py       # MAE, RMSE, MAPE, R²
-│   │   └── inference/
-│   │       └── predict.py       # Dự báo giá T+1
-│   ├── models/                  # Model dữ liệu người dùng/cổ phiếu
-│   ├── schemas/                 # Schema Pydantic và forecast response
-│   ├── services/                # Query, nghiệp vụ và forecast service
-│   └── untils/
-│       └── batch_insert.py      # Hàm hỗ trợ nạp dữ liệu theo batch
-├── airflow/
-│   └── dags/
-│       ├── stock_dag.py         # Điều phối ETL và chạy dbt
-│       └── forecast_dag.py      # [Dự kiến] Huấn luyện, đánh giá và dự báo
-├── stock_dbt/                   # Project dbt transform data trong ClickHouse
-│   ├── dbt_project.yml
-│   ├── profiles.yml
-│   ├── models/
-│   │   ├── sources.yml
-│   │   ├── staging/             # Chuẩn hóa dữ liệu raw
-│   │   ├── intermediate/        # Tạo feature và chỉ báo trung gian
-│   │   └── marts/               # Dataset phục vụ dashboard và forecasting
-│   ├── macros/
-│   ├── tests/
-│   ├── seeds/
-│   └── target/                  # Artifact sinh ra khi chạy dbt
-├── sql/
-│   ├── create_table.sql         # Định nghĩa bảng gốc
-│   ├── create_view.sql          # Định nghĩa view
-│   └── mart_stock_predictions.sql
-├── data/
-│   ├── raw/                     # Dữ liệu nguồn bất biến
-│   └── processed/               # [Dự kiến] Dataset đã làm sạch và tạo feature
-├── artifacts/                   # [Dự kiến] Model, scaler và metadata đã huấn luyện
-├── notebooks/                   # [Dự kiến] EDA và thử nghiệm mô hình
-├── reports/                     # [Dự kiến] Backtest, biểu đồ và kết quả đánh giá
-├── tests/
-│   ├── unit/                    # [Dự kiến] Test feature và metrics
-│   └── integration/             # [Dự kiến] Test ETL và forecast API
-├── docs/
-│   ├── data-dictionary.md       # [Dự kiến] Mô tả dữ liệu
-│   ├── modeling.md              # [Dự kiến] Target, feature và chiến lược train
-│   └── evaluation.md            # [Dự kiến] Walk-forward và tiêu chí đánh giá
-├── logs/                        # Log ETL và dbt
-├── docker-compose.yml           # Khởi tạo toàn bộ hệ thống
-├── dockerfile.base              # Base image Python
-├── dockerfile.app               # Build frontend FastAPI
-├── dockerfile.api               # Build backend FastAPI
-├── dockerfile.airflow           # Build Airflow
-└── requirements.txt             # Dependencies Python
+```
+    stock_forecasting/
+    ├── .env.example
+    ├── .gitignore
+    ├── README.md
+    ├── requirements.txt
+    ├── docker-compose.yml                # ClickHouse, Postgres, API, Web App, Airflow
+    ├── dockerfile.base / api / app / airflow
+    ├── sql/
+    │   ├── create_table.sql              # raw_stocks, raw_stocks_info, users
+    │   ├── create_view.sql               # v_latest_stock_prices
+    │   ├── mart_stock_predictions.sql    # Bảng kết quả dự báo backtest & live
+    │   └── ml_model_runs.sql             # Bảng metadata ánh xạ model_run_id -> tên mô hình
+    ├── stock_dbt/
+    │   ├── dbt_project.yml & profiles.yml
+    │   └── models/
+    │       ├── sources.yml
+    │       ├── staging/                  # stg_stocks.sql, stg_stock_info.sql
+    │       ├── intermediate/             # dim_stock_info, dim_trading_calendars, int_stock_returns, int_stock_features
+    │       └── marts/                    # _ml_sources.yml, mart_stock_features, mart_prediction_evaluation,...
+    ├── business_data/
+    │   ├── config_db/database_clickhouse.py
+    │   ├── etl/                          # load_raw_stocks.py, load_raw_stocks_info.py, pipeline.py
+    │   ├── schemas/                      # user.py, forecast.py
+    │   ├── services/                     # stock_service.py (Argon2 + ClickHouse), forecast_service.py
+    │   ├── untils/batch_insert.py
+    │   └── forecasting/
+    │       ├── config.py                 # 14 đặc trưng chuẩn, cấu hình walk-forward & PyTorch
+    │       ├── dataset.py                # Đọc ClickHouse mart_stock_features, build_sequences 3D
+    │       ├── features.py               # Bộ tạo 14 chỉ báo kỹ thuật cục bộ cho test offline
+    │       ├── split.py                  # Chia tập theo thời gian & expanding-window walk-forward
+    │       ├── repository.py             # Ghi ml_model_runs & mart_stock_predictions vào ClickHouse
+    │       ├── pipeline.py               # Pipeline chạy đủ Baseline, ARIMA, XGBoost, RNN, LSTM
+    │       ├── models/                   # baseline.py, statistical.py, ml_models.py, dl_models.py, train_models.py
+    │       ├── evaluation/               # metrics.py, backtest.py
+    │       └── inference/predict.py      # CLI tra cứu dự báo live T+1
+    ├── airflow/dags/
+    │   ├── stock_dag.py                  # DAG stock_etl (@daily) & stock_info (@weekly)
+    │   └── forecast_dag.py               # DAG stock_forecast_t1 (huấn luyện -> dbt eval -> dbt test)
+    ├── api/
+    │   ├── main_api.py
+    │   └── router/
+    │       ├── stock_router.py           # /register, /login, /oauth-login, /stocks, /symbols
+    │       └── forecast_router.py        # /forecasts/live, /comparison, /backtest/{symbol}, /run
+    ├── app/
+    │   ├── main_app.py
+    │   ├── router/stock_router.py        # Proxy bảo vệ bằng cookie JWT
+    │   ├── views/                        # index.html (Dashboard Chart.js), login.html, register.html
+    │   └── static/                       # style.css, script.js
+    ├── tests/
+    │   ├── unit/                         # test_split_and_metrics.py, test_models_offline.py
+    │   └── integration/test_api_smoke.py
+    └── docs/                             # data-dictionary.md, modeling.md, evaluation.md
 ```
 
 ### Sơ đồ luồng hệ thống
