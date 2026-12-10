@@ -1,19 +1,24 @@
 import logging
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from router.stock_router import stock_router
+
+try:
+    from router.stock_router import stock_router
+except ImportError:
+    from app.router.stock_router import stock_router
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-) #cau truc log
+)
 
 logger = logging.getLogger(__name__)
+BASE_DIR = Path(__file__).resolve().parent
 
-app = FastAPI(title="Stock API", version="1.0.0") #tao server
+app = FastAPI(title="Stock Web App", version="1.0.0")
 
-app.include_router(stock_router) #dung router
+app.include_router(stock_router)
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
-app.mount("/static", StaticFiles(directory="static"), name="static") #dung cac file trong /static
-
-logger.info("FastAPI application started")
+logger.info("FastAPI Web App started")

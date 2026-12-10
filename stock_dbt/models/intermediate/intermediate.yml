@@ -3,7 +3,7 @@ version: 2
 models:
   # [int_stock_features]
   - name: int_stock_features
-    description: "Bảng chứa các đặc trưng đầu vào tại thời điểm đóng cửa phiên t phục vụ phân tích và dự báo giá cổ phiếu phiên t+1."
+    description: "Bảng feature tại thời điểm đóng cửa phiên t, grain một dòng mỗi (symbol, date, feature_version). Kết hợp return, chỉ báo kỹ thuật và volume; chỉ dùng dữ liệu hiện tại/quá khứ, không chứa target để tránh leakage. Các lag chỉ được tạo khi trading_day_seq xác nhận đủ số phiên."
     columns:
       - name: symbol
         description: "Mã định danh cổ phiếu."
@@ -18,15 +18,15 @@ models:
         data_tests:
           - not_null
       - name: return_1d
-        description: "Lợi suất 1 phiên giao dịch, tính bằng (giá hiện tại / giá phiên giao dịch liền trước) - 1; NULL nếu thiếu phiên liền trước."
+        description: "Lợi suất một phiên kết thúc tại ngày hiện tại: adj_close / giá phiên trước - 1; NULL nếu không có phiên giao dịch liền trước hợp lệ."
       - name: return_lag_1
-        description: "Lợi suất 1 phiên tại phiên giao dịch t-1 (kiểm tra đúng 1 phiên theo trading_day_seq)."
+        description: "return_1d của phiên giao dịch t-1; NULL nếu trading_day_seq cho thấy không đúng một phiên."
       - name: return_lag_2
-        description: "Lợi suất 1 phiên tại phiên giao dịch t-2 (kiểm tra đúng 2 phiên theo trading_day_seq)."
+        description: "return_1d của phiên giao dịch t-2; NULL nếu trading_day_seq cho thấy không đúng hai phiên."
       - name: return_lag_3
-        description: "Lợi suất 1 phiên tại phiên giao dịch t-3 (kiểm tra đúng 3 phiên theo trading_day_seq)."
+        description: "return_1d của phiên giao dịch t-3; NULL nếu trading_day_seq cho thấy không đúng ba phiên."
       - name: return_lag_5
-        description: "Lợi suất 1 phiên tại phiên giao dịch t-5 (kiểm tra đúng 5 phiên theo trading_day_seq)."
+        description: "return_1d của phiên giao dịch t-5; NULL nếu trading_day_seq cho thấy không đúng năm phiên."
       - name: return_5d
         description: "Lợi suất 5 phiên giao dịch, tính bằng (giá hiện tại / giá cách 5 phiên) - 1; NULL nếu thiếu phiên trong cửa sổ."
       - name: close_to_ma_5
@@ -38,11 +38,11 @@ models:
       - name: rsi_14
         description: "Chỉ số sức mạnh tương đối trong 14 phiên, dao động từ 0 đến 100, giúp đánh giá trạng thái quá mua hoặc quá bán."
       - name: macd_hist_pct
-        description: "Tỷ lệ phần trăm của MACD Histogram chuẩn hóa theo giá đóng cửa điều chỉnh: (macd - macd_signal) / adj_close."
+        description: "MACD histogram chuẩn hóa theo giá đóng cửa điều chỉnh: (macd - macd_signal) / adj_close; là tỷ lệ thập phân, không nhân 100."
       - name: volatility_20d
-        description: "Độ lệch chuẩn lợi suất trong 20 phiên liên tiếp, phản ánh mức độ biến động giá."
+        description: "Độ lệch chuẩn mẫu của return_1d trên cửa sổ 20 phiên; NULL khi chưa đủ 20 return hợp lệ."
       - name: volume_ratio_20d
-        description: "Tỷ lệ khối lượng giao dịch hiện tại so với khối lượng trung bình trong 20 phiên gần nhất."
+        description: "Volume hiện tại chia volume trung bình 20 phiên; NULL khi chưa có giá trị trung bình hợp lệ hoặc mẫu số bằng 0."
       - name: day_of_week
         description: "Thứ trong tuần (1 = Thứ Hai .. 7 = Chủ Nhật), giúp mô hình nhận diện tính mùa vụ theo ngày."
       - name: computed_at
@@ -50,7 +50,7 @@ models:
 
   # [int_stock_returns]
   - name: int_stock_returns
-    description: "Bảng tính lợi suất cổ phiếu theo các khung 1, 5, 20 phiên giao dịch hợp lệ theo lịch giao dịch."
+    description: "Bảng return theo lịch giao dịch, grain một dòng mỗi (symbol, date). Dữ liệu giá trùng được khử theo raw_loaded_at mới nhất; return chỉ được tính khi các quan sát cách nhau đúng số phiên, tránh coi khoảng thiếu dữ liệu là lợi suất một phiên."
     columns:
       - name: date
         description: "Ngày giao dịch của cổ phiếu."
@@ -65,27 +65,27 @@ models:
         data_tests:
           - not_null
       - name: prev_date
-        description: "Ngày giao dịch gần nhất trước đó có dữ liệu của cùng mã cổ phiếu."
+        description: "Ngày gần nhất trước ngày hiện tại có dữ liệu cho cùng symbol; có thể không phải phiên liền trước theo lịch."
       - name: adj_close
         description: "Giá đóng cửa đã điều chỉnh theo cổ tức và các sự kiện chia tách."
         data_tests:
           - not_null
       - name: prev_adj_close
-        description: "Giá đóng cửa điều chỉnh của phiên giao dịch liền trước; NULL nếu là phiên đầu hoặc bị thiếu phiên liền trước."
+        description: "Giá đóng cửa điều chỉnh của phiên lịch liền trước; NULL nếu phiên trước theo lịch không có dữ liệu phù hợp."
       - name: return_1d
         description: "Lợi suất 1 phiên, tính bằng (giá hiện tại / giá phiên liền trước) - 1; NULL nếu thiếu phiên liền trước."
       - name: log_return_1d
         description: "Lợi suất logarit 1 phiên, tính bằng log(giá hiện tại / giá phiên liền trước); NULL nếu thiếu phiên liền trước hoặc giá <= 0."
       - name: return_5d
-        description: "Lợi suất 5 phiên giao dịch liên tiếp, tính bằng (giá hiện tại / giá cách 5 phiên) - 1."
+        description: "Lợi suất 5 phiên: adj_close hiện tại / adj_close cách 5 phiên - 1; NULL nếu khoảng cách trading_day_seq không đúng 5."
       - name: return_20d
-        description: "Lợi suất 20 phiên giao dịch liên tiếp, tính bằng (giá hiện tại / giá cách 20 phiên) - 1."
+        description: "Lợi suất 20 phiên: adj_close hiện tại / adj_close cách 20 phiên - 1; NULL nếu khoảng cách trading_day_seq không đúng 20."
       - name: computed_at
         description: "Thời điểm dữ liệu được tính toán và nạp vào kho dữ liệu."
 
   # [int_stock_indicators]
   - name: int_stock_indicators
-    description: "Bảng chứa các chỉ báo kỹ thuật, phục vụ phân tích xu hướng, động lượng và biến động giá cổ phiếu."
+    description: "Bảng chỉ báo kỹ thuật, grain một dòng mỗi (symbol, date), tính từ giá điều chỉnh, return và volume. MA/EMA, RSI, MACD, Bollinger và volatility là giá trị NULL trong giai đoạn chưa đủ lịch sử."
     columns:
       - name: symbol
         description: "Mã định danh cổ phiếu."
@@ -112,7 +112,7 @@ models:
       - name: rsi_14
         description: "Chỉ số sức mạnh tương đối 14 phiên, dao động từ 0 đến 100, hỗ trợ nhận biết quá mua hoặc quá bán."
       - name: volatility_20d
-        description: "Độ lệch chuẩn lợi suất 20 phiên liên tiếp, cho biết mức độ biến động của cổ phiếu."
+        description: "Độ lệch chuẩn mẫu của return_1d trong 20 phiên; chỉ có khi đủ 20 return không NULL."
       - name: bb_upper_20
         description: "Dải Bollinger trên, bằng MA20 cộng 2 lần độ lệch chuẩn giá 20 phiên."
       - name: bb_lower_20
@@ -124,7 +124,7 @@ models:
 
   # [dim_stock_info]
   - name: dim_stock_info
-    description: "Bảng chứa thông tin cơ bản mới nhất của từng mã cổ phiếu."
+    description: "Dimension thông tin doanh nghiệp mới nhất, grain một dòng mỗi symbol. Chọn bản ghi stg_stocks_info có raw_loaded_at mới nhất; symbol là khóa logic duy nhất."
     columns:
       - name: symbol
         description: "Mã định danh cổ phiếu."
@@ -146,7 +146,7 @@ models:
       - name: website
         description: "Trang web chính thức của công ty."
       - name: market_cap
-        description: "Vốn hóa thị trường của công ty (tính bằng USD)."
+        description: "Vốn hóa thị trường theo đơn vị tiền tệ do nguồn dữ liệu cung cấp."
       - name: description
         description: "Mô tả ngắn gọn về công ty và hoạt động kinh doanh."
       - name: computed_at
@@ -154,7 +154,7 @@ models:
 
 seeds:
   - name: dim_trading_calendars
-    description: "Bảng lịch giao dịch, xác định các ngày giao dịch hợp lệ và các ngày nghỉ lễ."
+    description: "Seed lịch giao dịch, grain một dòng mỗi ngày lịch. Dùng xác định phiên liền trước/liền sau, đánh số phiên giao dịch liên tục và tránh tính return/target qua các phiên bị thiếu."
     columns:
       - name: calendar_date
         description: "Ngày trong lịch, bao gồm cả ngày giao dịch và ngày nghỉ."
@@ -164,7 +164,7 @@ seeds:
       - name: is_trading_day
         description: "Cờ chỉ ra liệu ngày này có phải là ngày giao dịch hay không (1 = có, 0 = không)."
       - name: trading_day_seq
-        description: "Số thứ tự liên tục của ngày giao dịch, giúp kiểm tra các phiên liền kề không bị thiếu dữ liệu."
+        description: "Số thứ tự tăng liên tục chỉ trên ngày giao dịch; NULL ở ngày nghỉ, dùng xác minh khoảng cách giữa các phiên."
       - name: prev_trading_date
         description: "Ngày giao dịch gần nhất trước đó, dùng để kiểm tra liên tục phiên khi tính lợi suất."
       - name: next_trading_date

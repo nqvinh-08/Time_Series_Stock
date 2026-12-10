@@ -5,7 +5,7 @@ from business_data.forecasting.config import FEATURE_COLS, TARGET_COL
 
 def build_features_from_ohlcv(ohlcv_df: pd.DataFrame) -> pd.DataFrame:
     """
-    Tạo cùng 14 đặc trưng kỹ thuật và target_return_t1 giống dbt mart_stock_features.
+    Tạo cùng 14 đặc trưng kỹ thuật và target_return_t1 khớp với dbt int_stock_indicators / mart_stock_features.
     Hữu ích cho thử nghiệm cục bộ, notebook EDA và unit test không cần ClickHouse.
     """
     df = ohlcv_df.copy()
@@ -13,42 +13,45 @@ def build_features_from_ohlcv(ohlcv_df: pd.DataFrame) -> pd.DataFrame:
     df = df.sort_values(["symbol", "date"]).reset_index(drop=True)
 
     frames = []
-    for symbol, g in df.groupby("symbol", sort=False):
+    for _, g in df.groupby("symbol", sort=False):
         g = g.copy().reset_index(drop=True)
-        g["base_close"] = g["close"].astype(float)
-        g["return_1d"] = g["close"].pct_change()
+        price = (g["adj_close"] if "adj_close" in g.columns else g["close"]).astype(float)
+        g["base_close"] = price
+        g["return_1d"] = price.pct_change()
         g["return_lag_1"] = g["return_1d"].shift(1)
         g["return_lag_2"] = g["return_1d"].shift(2)
         g["return_lag_3"] = g["return_1d"].shift(3)
         g["return_lag_5"] = g["return_1d"].shift(5)
-        g["return_5d"] = g["close"].pct_change(5)
+        g["return_5d"] = price.pct_change(5)
 
-        ma_5 = g["close"].rolling(5).mean()
-        ma_12 = g["close"].rolling(12).mean()
-        ma_20 = g["close"].rolling(20).mean()
-        ma_26 = g["close"].rolling(26).mean()
-        ma_50 = g["close"].rolling(50).mean()
+        ma_5 = price.rolling(5).mean()
+        ma_20 = price.rolling(20).mean()
+        ma_50 = price.rolling(50).mean()
 
-        g["close_to_ma_5"] = (g["close"] / ma_5) - 1.0
-        g["close_to_ma_20"] = (g["close"] / ma_20) - 1.0
-        g["close_to_ma_50"] = (g["close"] / ma_50) - 1.0
+        g["close_to_ma_5"] = (price / ma_5) - 1.0
+        g["close_to_ma_20"] = (price / ma_20) - 1.0
+        g["close_to_ma_50"] = (price / ma_50) - 1.0
 
-        gain = g["return_1d"].clip(lower=0.0)
-        loss = (-g["return_1d"]).clip(lower=0.0)
-        avg_gain = gain.rolling(14).mean()
-        avg_loss = loss.rolling(14).mean()
-        rs = avg_gain / avg_loss.replace(0, np.nan)
+        delta = price.diff()
+        gain = delta.clip(lower=0.0)
+        loss = (-delta).clip(lower=0.0)
+        avg_gain = gain.iloc[1:].ewm(alpha=1.0 / 14.0, adjust=False).mean().reindex(g.index)
+        avg_loss = loss.iloc[1:].ewm(alpha=1.0 / 14.0, adjust=False).mean().reindex(g.index)
+        denom = avg_gain + avg_loss
         g["rsi_14"] = np.where(
-            avg_loss == 0,
-            np.where(avg_gain == 0, 50.0, 100.0),
-            100.0 - (100.0 / (1.0 + rs)),
+            denom == 0,
+            np.nan,
+            100.0 * avg_gain / denom,
         )
+        g.loc[:13, "rsi_14"] = np.nan
 
-        macd_line = ma_12 - ma_26
-        macd_signal = macd_line.rolling(9).mean()
-        g["macd_hist_pct"] = (macd_line - macd_signal) / g["close"]
+        ema_12 = price.ewm(alpha=2.0 / 13.0, adjust=False).mean()
+        ema_26 = price.ewm(alpha=2.0 / 27.0, adjust=False).mean()
+        macd_line = ema_12 - ema_26
+        macd_signal = macd_line.iloc[25:].ewm(alpha=2.0 / 10.0, adjust=False).mean().reindex(g.index)
+        g["macd_hist_pct"] = (macd_line - macd_signal) / price
 
-        g["volatility_20d"] = g["return_1d"].rolling(20).std(ddof=0)
+        g["volatility_20d"] = g["return_1d"].rolling(20).std(ddof=1)
         g["volume_ratio_20d"] = g["volume"].astype(float) / g["volume"].rolling(20).mean().replace(0, np.nan)
         g["day_of_week"] = g["date"].dt.dayofweek + 1
 

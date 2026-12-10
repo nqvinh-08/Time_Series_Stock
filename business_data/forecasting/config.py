@@ -19,7 +19,7 @@ FEATURE_COLS = [
 
 TARGET_COL = "target_return_t1"
 DEFAULT_FEATURE_VERSION = "v1"
-RETURNS_CLOSE_COL = "close"
+RETURNS_CLOSE_COL = "adj_close"
 
 # Walk-Forward Expanding Window configuration
 WF_MIN_TRAIN_SIZE = 180
@@ -28,8 +28,8 @@ WF_MAX_FOLDS = 6
 
 # Deep Learning (RNN / LSTM) configuration
 SEQ_LEN = 20
-DL_EPOCHS = 35
-DL_BATCH_SIZE = 32
+DL_EPOCHS = 30
+DL_BATCH_SIZE = 64
 DL_LR = 1e-3
 DL_HIDDEN_SIZE = 32
 DL_DROPOUT = 0.2

@@ -1,7 +1,8 @@
 from datetime import datetime
 from airflow import DAG
-from airflow.operators.python import PythonOperator
 from airflow.operators.bash import BashOperator
+from airflow.operators.python import PythonOperator
+from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from business_data.etl.load_raw_stocks import run_stock
 from business_data.etl.load_raw_stocks_info import run_stock_info
 
@@ -10,7 +11,7 @@ DBT_PROJECT_DIR = "/opt/airflow/project/stock_dbt"
 with DAG(
     dag_id="stock_etl",
     start_date=datetime(2026, 1, 1),
-    schedule="@daily",
+    schedule="30 21 * * 1-5", #21h30 t5-->t6
     catchup=False,
     default_args={
         "owner": "data_engineer",
@@ -21,6 +22,15 @@ with DAG(
     stock_task = PythonOperator(
         task_id="load_raw_stocks",
         python_callable=run_stock,
+    )
+
+    dbt_seed = BashOperator(
+        task_id="dbt_seed",
+        bash_command=f"""
+            dbt seed \
+            --project-dir {DBT_PROJECT_DIR} \
+            --profiles-dir {DBT_PROJECT_DIR}
+        """,
     )
 
     dbt_run = BashOperator(
@@ -41,7 +51,13 @@ with DAG(
         """,
     )
 
-    stock_task >> dbt_run >> dbt_test
+    trigger_forecast = TriggerDagRunOperator(
+        task_id="trigger_forecast_dag",
+        trigger_dag_id="stock_forecast_t1",
+        wait_for_completion=False,
+    )
+
+    stock_task >> dbt_seed >> dbt_run >> dbt_test >> trigger_forecast
 
 
 with DAG(
@@ -64,6 +80,7 @@ with DAG(
         task_id="dbt_run",
         bash_command=f"""
             dbt run \
+            --select stg_stocks_info dim_stock_info mart_stock_daily \
             --project-dir {DBT_PROJECT_DIR} \
             --profiles-dir {DBT_PROJECT_DIR}
         """,
@@ -73,6 +90,7 @@ with DAG(
         task_id="dbt_test",
         bash_command=f"""
             dbt test \
+            --select stg_stocks_info dim_stock_info mart_stock_daily \
             --project-dir {DBT_PROJECT_DIR} \
             --profiles-dir {DBT_PROJECT_DIR}
         """,

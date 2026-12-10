@@ -32,6 +32,6 @@ SELECT toDate(date) AS date,
     toFloat64(adj_close) AS adj_close,
     toUInt64(volume) AS volume,
     -- Thời điểm dữ liệu được load vào RAW
-    loaded_at AS raw_loaded_at,
+    ingested_at AS raw_loaded_at,
     now() as stg_processed_at
 FROM {{ source('raw', 'raw_stocks') }}

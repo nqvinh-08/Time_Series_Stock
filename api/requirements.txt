@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+python-dotenv
+clickhouse-connect
+passlib[argon2]
+bcrypt
+pydantic
+PyJWT
+pandas
+numpy
+scikit-learn
+xgboost
+statsmodels
+torch
+joblib

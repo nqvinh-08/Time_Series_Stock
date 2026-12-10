@@ -1,0 +1,9 @@
+venv/
+.git/
+__pycache__/
+*.pyc
+logs/
+data/raw/
+stock_dbt/target/
+stock_dbt/logs/
+.env

@@ -19,6 +19,8 @@ from business_data.forecasting.config import (
 )
 from business_data.forecasting.dataset import build_sequences
 
+torch.set_num_threads(1)
+torch.set_num_interop_threads(1)
 
 def _set_seed(seed: int = RANDOM_SEED) -> None:
     np.random.seed(seed)

@@ -37,6 +37,8 @@ def run_forecasting_pipeline(
     Chạy walk-forward backtest và dự báo live T+1 cho các mô hình được chọn,
     lưu model artifact và ghi kết quả vào ClickHouse (stock.mart_stock_predictions).
     """
+    print("Bat đầu pipeline dự báo với feature_version:", feature_version)
+    
     df = load_feature_dataset(symbols=symbols, feature_version=feature_version)
     if df.empty:
         raise ValueError("Không có dữ liệu trong stock.mart_stock_features để huấn luyện.")
@@ -99,8 +101,19 @@ def run_forecasting_pipeline(
                 )
                 all_frames.append(live_record)
 
-                if model_name in ("xgboost", "random_forest", "baseline_zero", "baseline_ma5"):
+                if model_name in ("xgboost", "random_forest", "baseline_zero", "baseline_ma5", "arima"):
                     joblib.dump(full_model, ARTIFACTS_DIR / f"{model_name}_{symbol}.joblib")
+                elif model_name in ("rnn", "lstm") and getattr(full_model, "net", None) is not None:
+                    import torch
+
+                    torch.save(
+                        {
+                            "state_dict": full_model.net.state_dict(),
+                            "scaler": full_model.scaler,
+                            "params": full_model.params,
+                        },
+                        ARTIFACTS_DIR / f"{model_name}_{symbol}.pt",
+                    )
 
         if all_frames:
             combined_df = pd.concat(all_frames, ignore_index=True)

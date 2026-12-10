@@ -1,104 +1,79 @@
-import yfinance as yf
-import os 
-import clickhouse_connect
+import logging
 import pandas as pd
-from dotenv import load_dotenv
-load_dotenv()
+import yfinance as yf
 
-client = clickhouse_connect.get_client(
-    host=os.getenv("CH_HOST"),
-    port=os.getenv("CH_PORT"),
-    username=os.getenv("CH_USER"),
-    password=os.getenv("CH_PASSWORD"),
-    database=os.getenv("CH_DATABASE")
-)
-def run_stock():
-    # 2. Danh sách cổ phiếu
-    symbols = ["AAPL", "MSFT", "NVDA"]
+from business_data.config_db.database_clickhouse import get_client
 
-    # 3. ETL Pipeline
-    for symbol in symbols:
+logger = logging.getLogger(__name__)
 
-        print(f"Downloading {symbol}...")
+DEFAULT_SYMBOLS = ["AAPL", "MSFT", "NVDA"]
 
-        # EXTRACT
+
+def run_stock(symbols: list[str] | None = None, period: str = "5y") -> None:
+    """Download daily OHLCV data from yfinance and insert new rows into stock.raw_stocks."""
+    client = get_client()
+    target_symbols = symbols or DEFAULT_SYMBOLS
+
+    for symbol in target_symbols:
+        symbol = symbol.upper()
+        logger.info("Downloading %s...", symbol)
+
         df = yf.download(
             symbol,
-            period="5y",
+            period=period,
             interval="1d",
             auto_adjust=False,
-            progress=False
+            progress=False,
         )
 
         if df.empty:
-            print(f"No data for {symbol}")
+            logger.warning("No data for %s", symbol)
             continue
 
-        # TRANSFORM 1: Xử lý MultiIndex
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)
 
         df = df.reset_index()
-
-        # TRANSFORM 2: Chuẩn hóa tên cột
-        df = df.rename(columns={
-            "Date": "date",
-            "Open": "open",
-            "High": "high",
-            "Low": "low",
-            "Close": "close",
-            "Adj Close": "adj_close",
-            "Volume": "volume"
-        })
+        df = df.rename(
+            columns={
+                "Date": "date",
+                "Open": "open",
+                "High": "high",
+                "Low": "low",
+                "Close": "close",
+                "Adj Close": "adj_close",
+                "Volume": "volume",
+            }
+        )
 
         df["symbol"] = symbol
+        df["date"] = pd.to_datetime(df["date"]).dt.date
 
-        columns = [
-            "symbol", "date",
-            "open", "high", "low",
-            "close", "adj_close", "volume"
-        ]
+        columns = ["symbol", "date", "open", "high", "low", "close", "adj_close", "volume"]
+        df = df[columns].dropna(subset=["date", "open", "high", "low", "close", "adj_close"]).copy()
+        df["volume"] = df["volume"].fillna(0).astype("int64")
 
-        df = df[columns]
-
-        # TRANSFORM 4: Kiểm tra duplicate
         existing = client.query(
             """
-            SELECT date
+            SELECT DISTINCT date
             FROM stock.raw_stocks
             WHERE symbol = %(symbol)s
             """,
-            parameters={"symbol": symbol}
+            parameters={"symbol": symbol},
         )
+        existing_dates = {row[0] for row in existing.result_rows}
 
-        existing_dates = {
-            row[0] for row in existing.result_rows
-        }
-
-        # Chỉ giữ lại những ngày chưa tồn tại
-        df=df[
-                ~df.apply( #dao nguoc boolean
-                    lambda row:(
-                        row["symbol"],
-                        row["datetime"]
-                    ) in existing_dates,
-                    axis =1 # duyet theo tung dong
-                )
-        ] # co(True), khong co(false) --> ~ dao nguoc lai
-
+        df = df[~df["date"].isin(existing_dates)].copy()
         if df.empty:
-            print(f"No new data for {symbol}")
+            logger.info("No new data for %s", symbol)
             continue
 
-        # LOAD
-        client.insert_df(
-            "raw_stocks",
-            df
-        )
+        client.insert_df("stock.raw_stocks", df)
+        logger.info("Loaded %d rows for %s", len(df), symbol)
 
-        print(f"Loaded {len(df)} rows for {symbol}")
+    logger.info("Loaded bronze/raw stocks!")
 
-    print("Loaded bronze/raw!")
 
 if __name__ == "__main__":
-    run_stock()   
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s")
+    run_stock()

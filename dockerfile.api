@@ -6,4 +6,7 @@ COPY api/requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-CMD ["uvicorn","main_api:app","--host","0.0.0.0","--port","8000"]
+COPY api/ /api/
+COPY business_data/ /api/business_data/
+
+CMD ["uvicorn", "main_api:app", "--host", "0.0.0.0", "--port", "8000"]

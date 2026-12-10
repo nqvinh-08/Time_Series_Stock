@@ -2,8 +2,27 @@ version: 2
 
 sources:
   - name: ml
-    description: Các bảng do script Python ghi, dbt chỉ đọc.
+    description: "Các bảng do Python forecasting pipeline ghi vào ClickHouse; dbt chỉ đọc các kết quả này. Source name ml ánh xạ tới schema ClickHouse stock."
     schema: stock
     tables:
       - name: mart_stock_predictions
-        description: Kết quả dự đoán backtest và live.
+        description: "Kết quả dự đoán lợi suất và giá đóng cửa cho backtest hoặc inference live. Grain logic là một dự báo theo symbol, target_date, model_run_id và prediction_type; bảng ReplacingMergeTree có thể chứa phiên bản ghi cần đọc với FINAL."
+        columns:
+          - name: model_run_id
+            description: "UUID định danh lần chạy mô hình đã tạo dự đoán."
+          - name: symbol
+            description: "Mã chứng khoán được dự báo."
+          - name: as_of_date
+            description: "Ngày cuối cùng có dữ liệu đầu vào, tại thời điểm dự báo."
+          - name: target_date
+            description: "Ngày giao dịch tương lai mà dự báo nhắm tới."
+          - name: prediction_type
+            description: "Loại dự báo: backtest cho đánh giá lịch sử hoặc live cho dự báo hiện tại."
+          - name: base_close
+            description: "Giá đóng cửa tại as_of_date làm mốc tính giá dự báo."
+          - name: predicted_return
+            description: "Lợi suất dự báo cho khoảng từ as_of_date đến target_date, lưu dưới dạng tỷ lệ thập phân."
+          - name: predicted_close
+            description: "Giá đóng cửa dự báo, được quy đổi từ base_close và predicted_return."
+          - name: created_at
+            description: "Thời điểm bản ghi dự báo được ghi; mặc định now64(3), dùng làm phiên bản trong ReplacingMergeTree."

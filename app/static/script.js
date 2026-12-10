@@ -1,41 +1,14 @@
-//tim kiem
-const formSearch =document.querySelector("#form-search");
-
-if(formSearch){
-
-    formSearch.addEventListener("submit",(e) =>{ 
-
-        e.preventDefault(); //ngan chan su kien submit mac dinh
-
-        const fromDate = document.getElementById("fromDate").value;
-        const toDate = document.getElementById("toDate").value;
-
-        let url = new URL(window.location.href);
-
-        // set fromDate
-        if (fromDate) {
-            url.searchParams.set("fromDate", fromDate);
-        } else {
-            url.searchParams.delete("fromDate");
-        }
-        // set toDate
-        if (toDate) {
-            url.searchParams.set("toDate", toDate);
-        } else {
-            url.searchParams.delete("toDate");
-        }
-
-        window.location.href = url.href;
-    })
-}
-
 let historyChart = null;
 let backtestChart = null;
 
-async function fetchJSON(url) {
-  const res = await fetch(url);
+async function fetchJSON(url, options = {}) {
+  const res = await fetch(url, options);
   if (res.status === 401) {
     window.location.href = "/login";
+    return null;
+  }
+  if (!res.ok) {
+    console.error("API error", url, res.status);
     return null;
   }
   return res.json();
@@ -159,7 +132,20 @@ async function loadDashboard() {
   if (btRes) renderBacktestChart(btRes.series || [], modelName);
 }
 
+async function triggerForecastRun() {
+  const symbol = document.getElementById("symbolSelect").value;
+  const statusEl = document.getElementById("runStatus");
+  statusEl.textContent = "Đang đưa pipeline vào hàng đợi...";
+  const res = await fetchJSON("/proxy/forecasts/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ symbols: symbol ? [symbol] : null }),
+  });
+  statusEl.textContent = res ? res.message : "Không thể kích hoạt pipeline.";
+}
+
 document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+document.getElementById("runForecastBtn").addEventListener("click", triggerForecastRun);
 document.getElementById("symbolSelect").addEventListener("change", loadDashboard);
 document.getElementById("modelSelect").addEventListener("change", loadDashboard);
 

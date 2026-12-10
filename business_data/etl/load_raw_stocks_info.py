@@ -1,66 +1,57 @@
-import yfinance as yf 
+import logging
 import pandas as pd
-import clickhouse_connect
-import os
-from dotenv import load_dotenv
-load_dotenv()
+import yfinance as yf
 
-client = clickhouse_connect.get_client(
-    host=os.getenv("CH_HOST"),
-    port=os.getenv("CH_PORT"),
-    username=os.getenv("CH_USER"),
-    password=os.getenv("CH_PASSWORD"),
-    database=os.getenv("CH_DATABASE")
-)
-def run_stock_info():
-    # 2. Danh sách cổ phiếu
-    symbols = ["AAPL", "MSFT", "NVDA"]
+from business_data.config_db.database_clickhouse import get_client
 
+logger = logging.getLogger(__name__)
+
+DEFAULT_SYMBOLS = ["AAPL", "MSFT", "NVDA"]
+
+
+def run_stock_info(symbols: list[str] | None = None) -> None:
+    """Download company metadata from yfinance and insert into stock.raw_stocks_info."""
+    client = get_client()
+    target_symbols = symbols or DEFAULT_SYMBOLS
     data = []
-    # 3. ETL Pipeline
-    for symbol in symbols:
 
-        print(f"Downloading {symbol}...")
+    for symbol in target_symbols:
+        symbol = symbol.upper()
+        logger.info("Downloading info for %s...", symbol)
 
         try:
-            # EXTRACT: Lấy thông tin cổ phiếu từ Yahoo Finance
             ticker = yf.Ticker(symbol)
             info = ticker.info or {}
-
             if not info:
-                print(f"No info for {symbol}")
+                logger.warning("No info for %s", symbol)
                 continue
-            # TRANSFORM: Chuẩn hóa dữ liệu
+
             row = {
                 "symbol": symbol,
-                "company_name": info.get("longName") or info.get("shortName"),
-                "sector": info.get("sector"),
-                "industry": info.get("industry"),
-                "country": info.get("country"),
-                "exchange": info.get("exchange"),
-                "currency": info.get("currency"),
-                "website": info.get("website"),
-                "market_cap": info.get("marketCap"),
-                "description": info.get("longBusinessSummary")
+                "company_name": str(info.get("longName") or info.get("shortName") or ""),
+                "sector": str(info.get("sector") or ""),
+                "industry": str(info.get("industry") or ""),
+                "country": str(info.get("country") or ""),
+                "exchange": str(info.get("exchange") or ""),
+                "currency": str(info.get("currency") or ""),
+                "website": str(info.get("website") or ""),
+                "market_cap": float(info.get("marketCap") or 0.0),
+                "description": str(info.get("longBusinessSummary") or ""),
             }
             data.append(row)
-            print(f"Extracted info for {symbol}")
-
-        except Exception as e:
-            print(f"Error downloading {symbol}: {e}")
+        except Exception as exc:
+            logger.error("Error downloading %s: %s", symbol, exc)
             continue
 
     df = pd.DataFrame(data)
     if df.empty:
-        print(f"No info for {symbol}")
-    else: 
-        #LOAD
-        client.insert_df(
-            "raw_stocks_info",
-            df
-        )
-        print(f"Loaded info for {symbol}")
+        logger.warning("No info downloaded for any symbol.")
+        return
 
-    print("Loaded info for all symbols.")
+    client.insert_df("stock.raw_stocks_info", df)
+    logger.info("Loaded info for %d symbols.", len(df))
+
+
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s")
     run_stock_info()

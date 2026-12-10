@@ -14,9 +14,10 @@ services:
     depends_on:
       - api
     environment:
-      API_URL: ${API_URL}
+      API_URL: ${API_URL:-http://api:8000}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/google/callback}
       JWT_SECRET: ${JWT_SECRET}
     command: uvicorn main_app:app --host 0.0.0.0 --port 8000 --reload
     restart: always
@@ -25,7 +26,7 @@ services:
   # ====================================================
   api:
     image: stock-api:latest
-    build:
+    build: 
       context: .
       dockerfile: dockerfile.api
     ports:
@@ -34,14 +35,16 @@ services:
       - ./api:/api
       - ./business_data:/api/business_data
     depends_on:
-      - clickhouse
+      clickhouse:
+        condition: service_healthy
     environment:
-      PASSCLICKHOUSE: ${CH_PASSWORD}
-      DATABASECLICKHOUSE: ${CH_DATABASE}
-      USERCLICKHOUSE: ${CH_USER}
-      HOSTCLICKHOUSE: clickhouse
-      PORTCLICKHOUSE: ${CH_PORT}
-      API_URL: ${API_URL}
+      CH_HOST: clickhouse
+      CH_PORT: 8123
+      CH_USER: ${CH_USER:-default}
+      CH_PASSWORD: ${CH_PASSWORD}
+      CH_DATABASE: ${CH_DATABASE:-stock}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      API_URL: ${API_URL:-http://api:8000}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       JWT_SECRET: ${JWT_SECRET}
@@ -53,21 +56,21 @@ services:
   clickhouse:
     image: clickhouse/clickhouse-server:latest #lay tu docker-hub
     ports:
-      - "8123:8123"
-      - "9000:9000"
+      - "8124:8123"
+      - "9001:9000"
     environment:
       CLICKHOUSE_DB: ${CH_DATABASE}
       CLICKHOUSE_USER: ${CH_USER}
       CLICKHOUSE_PASSWORD: ${CH_PASSWORD}
     volumes:
       - clickhouse_data:/var/lib/clickhouse
+      - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "bash", "-c", "wget -qO- http://127.0.0.1:8123/ping | grep -q Ok."]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
-    restart: always
 
   # ====================================================
   # AIRFLOW DATABASE
@@ -122,18 +125,20 @@ services:
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
-    command: >
-      bash -c "
-      airflow db migrate &&
-      (
-        airflow users create
-        --username $$AIRFLOW_ADMIN_USERNAME
-        --password $$AIRFLOW_ADMIN_PASSWORD
-        --firstname $$AIRFLOW_ADMIN_FIRSTNAME
-        --lastname $$AIRFLOW_ADMIN_LASTNAME
-        --role Admin
-        --email $$AIRFLOW_ADMIN_EMAIL || true
-      )"
+    
+    command: >-
+      bash -c 'airflow db migrate &&
+      (airflow users create
+      --username "$$AIRFLOW_ADMIN_USERNAME"
+      --password "$$AIRFLOW_ADMIN_PASSWORD"
+      --firstname "$$AIRFLOW_ADMIN_FIRSTNAME"
+      --lastname "$$AIRFLOW_ADMIN_LASTNAME"
+      --role Admin
+      --email "$$AIRFLOW_ADMIN_EMAIL"
+      || airflow users reset-password
+      --username "$$AIRFLOW_ADMIN_USERNAME"
+      --password "$$AIRFLOW_ADMIN_PASSWORD")'
+
   # ====================================================
   # AIRFLOW WEBSERVER
   # ====================================================
@@ -153,8 +158,11 @@ services:
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
 
-      HOSTCLICKHOUSE: clickhouse
-      PORTCLICKHOUSE: ${CH_PORT}
+      CH_HOST: clickhouse
+      CH_PORT: 8123
+      CH_USER: ${CH_USER}
+      CH_PASSWORD: ${CH_PASSWORD}
+      CH_DATABASE: ${CH_DATABASE}
 
       PYTHONPATH: /opt/airflow/project
       DBT_PROFILES_DIR: /opt/airflow/project/stock_dbt
@@ -182,11 +190,19 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_CONN}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      HOSTCLICKHOUSE: clickhouse
-      PORTCLICKHOUSE: ${CH_PORT}
+      CH_HOST: clickhouse
+      CH_PORT: 8123
+      CH_USER: ${CH_USER}
+      CH_PASSWORD: ${CH_PASSWORD}
+      CH_DATABASE: ${CH_DATABASE}
 
       PYTHONPATH: /opt/airflow/project
       DBT_PROFILES_DIR: /opt/airflow/project/stock_dbt
+
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
 
     volumes:
       - .:/opt/airflow/project

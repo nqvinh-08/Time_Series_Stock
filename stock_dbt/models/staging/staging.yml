@@ -2,81 +2,81 @@ version: 2
 
 models:
   - name: stg_stocks
-    description: "This is a staging model for stocks data."
+    description: "View staging chuẩn hóa giá OHLCV từ raw.raw_stocks. Grain một dòng cho mỗi symbol và date. Mã được trim và chuyển chữ hoa; các giá được ép sang Float64, volume sang UInt64."
     columns:
       - name: date
-        description: "The date of the stock data."
+        description: "Ngày giao dịch, được chuyển sang kiểu Date."
         data_tests:
           - not_null
       - name: symbol
-        description: "The stock symbol."
+        description: "Mã chứng khoán đã trim khoảng trắng và chuyển thành chữ hoa."
         data_tests:
           - not_null
       - name: open
-        description: "The opening price of the stock."
+        description: "Giá mở cửa chưa điều chỉnh trong phiên, kiểu Float64."
         data_tests:
           - not_null
       - name: high
-        description: "The highest price of the stock during the day."
+        description: "Giá cao nhất chưa điều chỉnh trong phiên, kiểu Float64."
         data_tests:
-          - not_null    
+          - not_null
       - name: low
-        description: "The lowest price of the stock during the day."
+        description: "Giá thấp nhất chưa điều chỉnh trong phiên, kiểu Float64."
         data_tests:
           - not_null
       - name: close
-        description: "The closing price of the stock."
+        description: "Giá đóng cửa chưa điều chỉnh trong phiên, kiểu Float64."
         data_tests:
           - not_null
       - name: adj_close
-        description: "Gia dong dieu chinh cua co phieu."
+        description: "Giá đóng cửa đã điều chỉnh theo cổ tức và sự kiện chia tách, kiểu Float64."
         data_tests:
           - not_null
       - name: volume
-        description: "The trading volume of the stock."
+        description: "Khối lượng giao dịch trong phiên, được chuyển sang UInt64."
         data_tests:
           - not_null
       - name: raw_loaded_at
-        description: "Timestamp when the data was ingested into the warehouse."
+        description: "Thời điểm bản ghi được nạp vào RAW, lấy từ raw_stocks.ingested_at."
       - name: stg_processed_at
-        description: "Timestamp when the staging model was processed."
-  
+        description: "Thời điểm truy vấn view staging, được tạo bằng now()."
+
   - name: stg_stocks_info
-    description: "This is a staging model for stocks info data."
+    description: "View staging chuẩn hóa thông tin doanh nghiệp từ raw.raw_stocks_info. Grain theo bản ghi nguồn của symbol. Chuỗi thiếu được thay bằng chuỗi rỗng, market_cap thiếu được thay bằng 0."
     columns:
       - name: symbol
-        description: "The stock symbol."
+        description: "Mã chứng khoán đã trim khoảng trắng và chuyển thành chữ hoa."
         data_tests:
           - not_null
       - name: company_name
-        description: "The name of the company."
+        description: "Tên doanh nghiệp; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
         data_tests:
           - not_null
       - name: sector
-        description: "The sector of the company."
+        description: "Lĩnh vực kinh doanh cấp cao; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
         data_tests:
           - not_null
       - name: industry
-        description: "The industry of the company."
+        description: "Ngành nghề kinh doanh cụ thể; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
         data_tests:
           - not_null
       - name: country
-        description: "The country where the company is based."
+        description: "Quốc gia doanh nghiệp hoạt động chính; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
         data_tests:
           - not_null
       - name: exchange
-        description: "The stock exchange where the stock is listed."
+        description: "Sàn giao dịch niêm yết chứng khoán; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
         data_tests:
           - not_null
       - name: currency
-        description: "The currency in which the stock is traded."
+        description: "Mã tiền tệ giao dịch; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
       - name: website
-        description: "The official website of the company."
+        description: "Website chính thức của doanh nghiệp; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
       - name: market_cap
-        description: "The market capitalization of the company."
+        description: "Vốn hóa thị trường được chuyển sang Float64; NULL trong nguồn được thay bằng 0."
       - name: description
-        description: "A brief description of the company."
+        description: "Mô tả hoạt động doanh nghiệp; giá trị NULL trong nguồn được thay bằng chuỗi rỗng."
       - name: raw_loaded_at
-        description: "Timestamp when the data was ingested into the warehouse."
+        description: "Thời điểm thông tin được cập nhật ở RAW, lấy từ raw_stocks_info.updated_at."
       - name: stg_processed_at
-        description: "Timestamp when the staging model was processed."
+        description: "Thời điểm truy vấn view staging, được tạo bằng now()."

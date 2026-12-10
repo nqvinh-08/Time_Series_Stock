@@ -1,20 +1,25 @@
 import logging
-import requests
 import os
-from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
+from pathlib import Path
+from urllib.parse import urlencode
+
+import httpx
 from dotenv import load_dotenv
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
 
 logger = logging.getLogger(__name__)
 load_dotenv()
+
+VIEWS_DIR = Path(__file__).resolve().parent.parent / "views"
 stock_router = APIRouter()
-templates = Jinja2Templates(directory="views")
+templates = Jinja2Templates(directory=str(VIEWS_DIR))
 
-API_URL= os.getenv("API_URL")
-GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
-GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
-
+API_URL = (os.getenv("API_URL") or "http://localhost:8001").rstrip("/")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:8000/auth/google/callback")
 
 
 def _auth_header(request: Request) -> dict[str, str]:
@@ -24,231 +29,181 @@ def _auth_header(request: Request) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-# REGISTER /GET
+def _to_json_response(resp: httpx.Response) -> JSONResponse:
+    try:
+        content = resp.json()
+    except ValueError:
+        content = {"detail": resp.text or "Upstream error"}
+    return JSONResponse(status_code=resp.status_code, content=content)
+
+
 @stock_router.get("/register")
-async def register_page(request:Request):
-    """
-        Hiển thị trang đăng ki.
-    """
+async def register_page(request: Request):
+    """Hiển thị trang đăng ký."""
     return templates.TemplateResponse(
         request=request,
         name="register.html",
+        context={"error": None},
     )
 
-#REGISTER /POST
+
 @stock_router.post("/register")
-async def register(request:Request):
-    """
-        Xử lý đăng ký tài khoản.
-        Nhận thông tin đăng ký từ form và gửi đến API để tạo tài khoản mới.
-        Nếu đăng ký thành công sẽ chuyển đến trang đăng nhập.
-        Args:
-            request (Request): Đối tượng Request chứa dữ liệu form.
-        Returns:
-            RedirectResponse: Chuyển đến trang đăng nhập nếu đăng ký thành công,
-            hoặc quay lại trang đăng ký nếu thất bại.
-    """
+async def register(request: Request):
+    """Gửi yêu cầu đăng ký tài khoản sang API backend."""
+    form = await request.form()
+    username = form.get("username")
+    password = form.get("password")
+
     try:
-        form = await request.form()
-
-        response = requests.post(
-            f"{API_URL}/api/register",
-            json={
-                "username": form.get("username"),
-                "password": form.get("password")
-            }
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                f"{API_URL}/register",
+                json={"username": username, "password": password},
+            )
+    except httpx.RequestError as exc:
+        logger.error("Register API connection error: %s", exc)
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"error": "Không kết nối được tới máy chủ API."},
+            status_code=502,
         )
-        if response.status_code != 200: 
-            return RedirectResponse("/register", status_code=303)
-        
-        return RedirectResponse("/login", status_code=303)
-    except Exception as e:
-        logger.error(f"loi: {str(e)}", exc_info=True)
-        raise
 
-#LOGIN /GET
+    if response.status_code != 200:
+        detail = "Đăng ký thất bại."
+        try:
+            detail = response.json().get("detail", detail)
+        except ValueError:
+            pass
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"error": detail},
+            status_code=response.status_code,
+        )
+
+    return RedirectResponse("/login", status_code=303)
+
+
 @stock_router.get("/login")
-async def login_page(request:Request):
-    """
-        Hiển thị trang đăng nhập.
-    """
+async def login_page(request: Request):
+    """Hiển thị trang đăng nhập."""
     return templates.TemplateResponse(
         request=request,
         name="login.html",
+        context={"error": None},
     )
 
-#LOGIN /POST
+
 @stock_router.post("/login")
-async def login(request:Request):
-    """
-        Xử lý đăng nhập người dùng.
-        Nhận username và password từ form, gửi đến API xác thực.
-        Nếu đăng nhập thành công sẽ lưu JWT token vào Cookie và
-        chuyển hướng về trang chủ.
-        Args:
-            request (Request): Đối tượng Request chứa dữ liệu form.
-        Returns:
-            RedirectResponse: Chuyển hướng đến trang chủ nếu thành công,
-            hoặc quay lại trang đăng nhập nếu thất bại.
-    """
+async def login(request: Request):
+    """Xác thực đăng nhập qua API và lưu JWT vào HttpOnly cookie."""
+    form = await request.form()
+    username = form.get("username")
+    password = form.get("password")
+
     try:
-        form = await request.form()
-        response = requests.post(
-            f"{API_URL}/api/login",
-            json={
-                "username": form.get("username"),
-                "password": form.get("password")
-            }
-        )
-        if response.status_code != 200: 
-            return RedirectResponse("/login", status_code=303)
-        # nhan tokenn --> luu vao cookie
-        token = response.json()["access_token"]
-        res= RedirectResponse("/",status_code=303)
-        res.set_cookie(
-            key="access_token",
-            value=token,
-            httponly=True
-        )
-        return res
-    except Exception as e:
-        logger.error(f"loi: {str(e)}", exc_info=True)
-        raise
-
-# LOGIN_GOOGLE
-@stock_router.get("/login/google")
-async def login_google():
-    """
-        Chuyển hướng người dùng đến trang đăng nhập Google.
-
-        Tạo URL xác thực OAuth2 của Google và chuyển hướng người dùng
-        đến trang đăng nhập Google.
-
-        Returns:
-            RedirectResponse: Trang đăng nhập Google.
-    """
-    #chuyen sang trang dang nhap gg
-    google_auth_url = (
-        "https://accounts.google.com/o/oauth2/v2/auth"
-        f"?client_id={GOOGLE_CLIENT_ID}"
-        "&response_type=code"
-        "&scope=openid%20email%20profile"
-        "&redirect_uri=http://localhost:8000/auth/google/callback"
-    )
-    return RedirectResponse(google_auth_url)
-
-@stock_router.get("/auth/google/callback")
-async def callback(code:str):
-    """
-        Xử lý callback sau khi đăng nhập Google.
-        Nhận authorization code từ Google, đổi lấy access token,
-        lấy thông tin người dùng, gửi đến API để xác thực và
-        lưu JWT token vào Cookie.
-        Args:
-            code (str): Authorization code do Google trả về sau khi
-            người dùng đăng nhập thành công.
-        Returns:
-            RedirectResponse: Chuyển đến trang chủ nếu xác thực thành công,
-            hoặc quay lại trang đăng nhập nếu xảy ra lỗi.
-    """
-    try:
-        #doi code lay access token 
-        token_response = requests.post(
-            "https://oauth2.googleapis.com/token",
-            data={
-                "client_id": GOOGLE_CLIENT_ID,
-                "client_secret": GOOGLE_CLIENT_SECRET,
-                "code": code,
-                "grant_type":"authorization_code",
-                "redirect_uri":"http://localhost:8000/auth/google/callback"
-            }
-        )
-        if token_response.status_code != 200: 
-            return RedirectResponse("/login", status_code=303)
-        
-        google_token = token_response.json()["access_token"]
-
-        #lay thong tin user
-        user_response= requests.get(
-            "https://www.googleapis.com/oauth2/v3/userinfo",
-            headers={
-                "Authorization": f"Bearer {google_token}"
-            },
-        )
-        if user_response.status_code !=200:
-            return RedirectResponse("/login", status_code=303)
-        user_info = user_response.json()
-
-        #chuyen dlieu sang api
-        response = requests.post(
-            f"{API_URL}/api/oauth-login",
-            json={
-                "username":user_info.get("email"),
-                "google_id": user_info.get("sub")
-            }
-        )
-        if response.status_code !=200:
-            return RedirectResponse("/login", status_code=303)
-
-        # nhan tokenn --> luu vao cookie
-        token = response.json()["access_token"]
-        res= RedirectResponse("/",status_code=303)
-        res.set_cookie(
-            key="access_token",
-            value=token,
-            httponly=True
-        )
-        return res
-    except Exception as e:
-        logger.error(f"loi: {str(e)}", exc_info=True)
-        raise
-
-#STOCKS /GET
-@stock_router.get("/")
-async def index(request: Request):
-    """
-        Hiển thị trang chủ và danh sách dữ liệu cổ phiếu.
-        Lấy JWT token từ Cookie, gọi API để lấy dữ liệu cổ phiếu theo
-        khoảng thời gian được chọn và hiển thị lên giao diện.
-        Args:
-            request (Request): Đối tượng Request chứa Cookie và Query Parameters.
-        Returns:
-            TemplateResponse: Trang index.html chứa danh sách cổ phiếu và
-            thông tin người dùng.
-    """
-    try:
-        #lay token
-        token = request.cookies.get("access_token")
-        if not token:
-            return RedirectResponse("/login", status_code=303)
-        
-        #goi API
-        response = requests.get(
-            f"{API_URL}/api/stocks",
-            params={
-                "fromDate":request.query_params.get("fromDate"),
-                "toDate":request.query_params.get("toDate")
-            },
-            headers={
-                "Authorization":f"Bearer {token}"
-            }
-        )
-        if response.status_code != 200:
-            return RedirectResponse("/login", status_code=303)
-        
-        data = response.json() 
-
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                f"{API_URL}/login",
+                json={"username": username, "password": password},
+            )
+    except httpx.RequestError as exc:
+        logger.error("Login API connection error: %s", exc)
         return templates.TemplateResponse(
             request=request,
-            name="index.html",
-            context={   
-                "stocks": data["stocks"],
-                "username":data["username"]
-            },
+            name="login.html",
+            context={"error": "Không kết nối được tới máy chủ API."},
+            status_code=502,
         )
-    except Exception as e:
-        logger.error(f"loi lay stocks: {str(e)}", exc_info=True)
-        raise
+
+    if response.status_code != 200:
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={"error": "Sai tên đăng nhập hoặc mật khẩu."},
+            status_code=401,
+        )
+
+    token = response.json()["access_token"]
+    res = RedirectResponse("/", status_code=303)
+    res.set_cookie(key="access_token", value=token, httponly=True, samesite="lax")
+    return res
+
+
+@stock_router.get("/login/google")
+async def login_google():
+    """Chuyển hướng người dùng sang trang xác thực OAuth2 của Google."""
+    query = urlencode(
+        {
+            "client_id": GOOGLE_CLIENT_ID,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "redirect_uri": GOOGLE_REDIRECT_URI,
+        }
+    )
+    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{query}")
+
+
+@stock_router.get("/auth/google/callback")
+async def callback(code: str):
+    """Nhận authorization code từ Google, xác thực qua API và lưu JWT cookie."""
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            token_response = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "client_id": GOOGLE_CLIENT_ID,
+                    "client_secret": GOOGLE_CLIENT_SECRET,
+                    "code": code,
+                    "grant_type": "authorization_code",
+                    "redirect_uri": GOOGLE_REDIRECT_URI,
+                },
+            )
+            if token_response.status_code != 200:
+                return RedirectResponse("/login", status_code=303)
+
+            google_token = token_response.json()["access_token"]
+            user_response = await client.get(
+                "https://www.googleapis.com/oauth2/v3/userinfo",
+                headers={"Authorization": f"Bearer {google_token}"},
+            )
+            if user_response.status_code != 200:
+                return RedirectResponse("/login", status_code=303)
+
+            user_info = user_response.json()
+            response = await client.post(
+                f"{API_URL}/oauth-login",
+                json={
+                    "username": user_info.get("email"),
+                    "google_id": user_info.get("sub"),
+                },
+            )
+            if response.status_code != 200:
+                return RedirectResponse("/login", status_code=303)
+
+            token = response.json()["access_token"]
+            res = RedirectResponse("/", status_code=303)
+            res.set_cookie(key="access_token", value=token, httponly=True, samesite="lax")
+            return res
+    except httpx.RequestError as exc:
+        logger.error("Google OAuth error: %s", exc, exc_info=True)
+        return RedirectResponse("/login", status_code=303)
+
+
+@stock_router.get("/")
+async def index(request: Request):
+    """Hiển thị dashboard chính; kiểm tra cookie đăng nhập trước khi render."""
+    token = request.cookies.get("access_token")
+    if not token:
+        return RedirectResponse("/login", status_code=303)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={},
+    )
+
 
 @stock_router.get("/logout")
 async def logout():
@@ -259,8 +214,12 @@ async def logout():
 
 @stock_router.get("/proxy/symbols")
 async def proxy_symbols(request: Request):
-    resp = requests.get(f"{API_URL}/symbols", headers=_auth_header(request), timeout=15)
-    return JSONResponse(status_code=resp.status_code, content=resp.json())
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(f"{API_URL}/symbols", headers=_auth_header(request))
+        return _to_json_response(resp)
+    except httpx.RequestError as exc:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @stock_router.get("/proxy/stocks")
@@ -271,30 +230,63 @@ async def proxy_stocks(
     toDate: str | None = None,
 ):
     params = {k: v for k, v in {"symbol": symbol, "fromDate": fromDate, "toDate": toDate}.items() if v}
-    resp = requests.get(f"{API_URL}/stocks", params=params, headers=_auth_header(request), timeout=20)
-    return JSONResponse(status_code=resp.status_code, content=resp.json())
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(f"{API_URL}/stocks", params=params, headers=_auth_header(request))
+        return _to_json_response(resp)
+    except httpx.RequestError as exc:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @stock_router.get("/proxy/forecasts/live")
 async def proxy_live_forecasts(request: Request, symbol: str | None = None):
     params = {"symbol": symbol} if symbol else {}
-    resp = requests.get(f"{API_URL}/forecasts/live", params=params, headers=_auth_header(request), timeout=20)
-    return JSONResponse(status_code=resp.status_code, content=resp.json())
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(f"{API_URL}/forecasts/live", params=params, headers=_auth_header(request))
+        return _to_json_response(resp)
+    except httpx.RequestError as exc:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @stock_router.get("/proxy/forecasts/comparison")
 async def proxy_comparison(request: Request, symbol: str | None = None):
     params = {"symbol": symbol} if symbol else {}
-    resp = requests.get(f"{API_URL}/forecasts/comparison", params=params, headers=_auth_header(request), timeout=20)
-    return JSONResponse(status_code=resp.status_code, content=resp.json())
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(f"{API_URL}/forecasts/comparison", params=params, headers=_auth_header(request))
+        return _to_json_response(resp)
+    except httpx.RequestError as exc:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @stock_router.get("/proxy/forecasts/backtest/{symbol}")
 async def proxy_backtest(request: Request, symbol: str, model_name: str = "xgboost"):
-    resp = requests.get(
-        f"{API_URL}/forecasts/backtest/{symbol}",
-        params={"model_name": model_name},
-        headers=_auth_header(request),
-        timeout=20,
-    )
-    return JSONResponse(status_code=resp.status_code, content=resp.json())
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(
+                f"{API_URL}/forecasts/backtest/{symbol}",
+                params={"model_name": model_name},
+                headers=_auth_header(request),
+            )
+        return _to_json_response(resp)
+    except httpx.RequestError as exc:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
+@stock_router.post("/proxy/forecasts/run")
+async def proxy_run_forecast(request: Request):
+    try:
+        payload = await request.json()
+    except ValueError:
+        payload = {}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.post(
+                f"{API_URL}/forecasts/run",
+                json=payload,
+                headers=_auth_header(request),
+            )
+        return _to_json_response(resp)
+    except httpx.RequestError as exc:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})

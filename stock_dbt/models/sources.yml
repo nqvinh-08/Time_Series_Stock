@@ -2,22 +2,67 @@ version: 2
 
 sources:
   - name: raw
+    description: "Các bảng dữ liệu thô được ETL nạp vào ClickHouse trước khi dbt chuẩn hóa. Source name raw ánh xạ tới schema ClickHouse stock."
     schema: stock
-    config: 
+    config:
       loaded_at_field: ingested_at
       freshness:
         warn_after: {count: 6, period: hour}
         error_after: {count: 12, period: hour}
     tables:
       - name: raw_stocks
+        description: "Giá giao dịch OHLCV chưa qua chuẩn hóa, được nạp từ nguồn dữ liệu chứng khoán. Grain dự kiến là một bản ghi cho mỗi symbol và ngày giao dịch; có thể có nhiều phiên bản được phân biệt bằng ingested_at."
         config:
           loaded_at_field: ingested_at
           freshness:
             warn_after: {count: 2, period: day}
             error_after: {count: 4, period: day}
+        columns:
+          - name: symbol
+            description: "Mã chứng khoán, ví dụ AAPL; được trim và chuyển chữ hoa trong stg_stocks."
+          - name: date
+            description: "Ngày giao dịch tương ứng với các giá OHLCV."
+          - name: open
+            description: "Giá mở cửa chưa điều chỉnh trong phiên."
+          - name: high
+            description: "Giá cao nhất chưa điều chỉnh trong phiên."
+          - name: low
+            description: "Giá thấp nhất chưa điều chỉnh trong phiên."
+          - name: close
+            description: "Giá đóng cửa chưa điều chỉnh trong phiên."
+          - name: adj_close
+            description: "Giá đóng cửa điều chỉnh theo cổ tức và các sự kiện chia tách; dùng làm cơ sở tính return và chỉ báo."
+          - name: volume
+            description: "Tổng khối lượng giao dịch trong phiên."
+          - name: ingested_at
+            description: "Thời điểm bản ghi được nạp vào RAW; mặc định now64(3), dùng nhận diện bản ghi mới nhất và kiểm tra freshness."
       - name: raw_stocks_info
+        description: "Thông tin doanh nghiệp do ETL nạp. Grain theo phiên bản thông tin của một symbol; ReplacingMergeTree dùng updated_at để nhận biết phiên bản mới."
         config:
-          loaded_at_field: ingested_at
+          loaded_at_field: updated_at
           freshness:
             warn_after: {count: 2, period: day}
             error_after: {count: 4, period: day}
+        columns:
+          - name: symbol
+            description: "Mã chứng khoán đại diện cho doanh nghiệp."
+          - name: company_name
+            description: "Tên doanh nghiệp phát hành chứng khoán."
+          - name: sector
+            description: "Lĩnh vực kinh doanh cấp cao của doanh nghiệp."
+          - name: industry
+            description: "Ngành nghề kinh doanh cụ thể."
+          - name: country
+            description: "Quốc gia nơi doanh nghiệp hoạt động chính."
+          - name: exchange
+            description: "Sàn giao dịch niêm yết chứng khoán."
+          - name: currency
+            description: "Mã tiền tệ giao dịch, ví dụ USD."
+          - name: website
+            description: "Địa chỉ website chính thức của doanh nghiệp."
+          - name: market_cap
+            description: "Vốn hóa thị trường theo đơn vị tiền tệ mà nguồn cung cấp."
+          - name: description
+            description: "Mô tả hoạt động kinh doanh do nguồn dữ liệu cung cấp."
+          - name: updated_at
+            description: "Thời điểm thông tin doanh nghiệp được cập nhật; dùng kiểm tra freshness và chọn phiên bản mới nhất."

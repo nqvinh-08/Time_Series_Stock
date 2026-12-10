@@ -1,25 +1,35 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 from airflow.operators.bash import BashOperator
-from business_data.forecasting.pipeline import run_forecasting_pipeline
 
 DBT_PROJECT_DIR = "/opt/airflow/project/stock_dbt"
+
+
+def _run_forecasting(model_names=None, **_context):
+    from business_data.forecasting.pipeline import run_forecasting_pipeline
+
+    return run_forecasting_pipeline(model_names=model_names)
+
 
 with DAG(
     dag_id="stock_forecast_t1",
     start_date=datetime(2026, 1, 1),
-    schedule="0 18 * * 1-5",
+    schedule=None,
     catchup=False,
+    max_active_runs=1,
+    max_active_tasks=1,
     default_args={
         "owner": "ml_engineer",
         "retries": 1,
+        "retry_delay": timedelta(minutes=2),
+        "execution_timeout": timedelta(minutes=20),
     },
     tags=["stock", "forecasting"],
 ) as forecast_dag:
     train_and_predict = PythonOperator(
         task_id="run_forecasting_models",
-        python_callable=run_forecasting_pipeline,
+        python_callable=_run_forecasting,
         op_kwargs={
             "model_names": ["baseline_zero", "arima", "xgboost", "rnn", "lstm"],
         },

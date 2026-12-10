@@ -1,14 +1,19 @@
-
 FROM apache/airflow:2.10.5
 
 USER airflow
 
-RUN pip install --no-cache-dir \
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir \
     clickhouse-connect \
     pandas \
+    numpy \
     python-dotenv \
     requests \
     yfinance \
     psycopg2-binary \
+    scikit-learn \
+    xgboost \
+    statsmodels \
+    joblib \
     dbt-core \
     dbt-clickhouse

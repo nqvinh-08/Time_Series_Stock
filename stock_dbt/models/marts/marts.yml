@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: mart_stock_daily
-    description: "Bảng phẳng tổng hợp dữ liệu giao dịch cổ phiếu hàng ngày phục vụ Superset, gồm thông tin doanh nghiệp, giá OHLCV, lợi suất và các chỉ báo kỹ thuật."
+    description: "Mart dạng bảng phẳng cho dashboard, grain một dòng mỗi (symbol, date). Ghép giá OHLCV đã khử trùng, return, chỉ báo kỹ thuật và thông tin doanh nghiệp; giữ lại mã chưa có dimension doanh nghiệp với các cột thông tin là NULL."
     columns:
       - name: symbol
         description: "Mã định danh cổ phiếu."
@@ -37,11 +37,11 @@ models:
       - name: volume
         description: "Khối lượng giao dịch của cổ phiếu trong phiên."
       - name: return_1d
-        description: "Lợi suất trong 1 phiên giao dịch liền kề; NULL nếu là phiên đầu hoặc thiếu phiên liền trước."
+        description: "Lợi suất một phiên: adj_close hiện tại / adj_close phiên liền trước - 1; NULL nếu thiếu phiên trước hợp lệ."
       - name: return_5d
-        description: "Lợi suất tích lũy trong 5 phiên giao dịch liên tiếp."
+        description: "Lợi suất tích lũy 5 phiên: giá điều chỉnh hiện tại / giá điều chỉnh cách 5 phiên - 1; NULL nếu thiếu phiên."
       - name: return_20d
-        description: "Lợi suất tích lũy trong 20 phiên giao dịch liên tiếp."
+        description: "Lợi suất tích lũy 20 phiên: giá điều chỉnh hiện tại / giá điều chỉnh cách 20 phiên - 1; NULL nếu thiếu phiên."
       - name: ma_5
         description: "Giá đóng cửa điều chỉnh trung bình trong 5 phiên gần nhất."
       - name: ma_20
@@ -66,7 +66,7 @@ models:
         description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng."
 
   - name: mart_stock_features
-    description: "Dataset phục vụ huấn luyện và inference mô hình dự báo lợi suất phiên giao dịch kế tiếp (t+1). Cần loại các dòng target_return_t1 IS NULL khi training và giữ lại khi inference."
+    description: "Dataset mô hình, grain một dòng mỗi (symbol, date, feature_version), gồm feature tại phiên t và nhãn lợi suất phiên giao dịch kế tiếp. Loại target_return_t1 IS NULL khi training; giữ dòng đó cho inference. target_date và target_return_t1 là thông tin đích, tuyệt đối không dùng làm feature."
     columns:
       - name: symbol
         description: "Mã định danh cổ phiếu."
@@ -111,16 +111,16 @@ models:
       - name: day_of_week
         description: "Thứ trong tuần của ngày giao dịch t (1 = Thứ Hai .. 7 = Chủ Nhật)."
       - name: target_date
-        description: "Ngày giao dịch kế tiếp (t+1) theo lịch giao dịch dim_trading_calendars. Không dùng làm feature."
+        description: "Ngày giao dịch kế tiếp (t+1) theo dim_trading_calendars; là metadata của nhãn, không phải feature."
         data_tests:
           - not_null
       - name: target_return_t1
-        description: "Biến mục tiêu (target): lợi suất của phiên giao dịch kế tiếp (t+1). NULL khi chưa có hoặc thiếu dữ liệu phiên t+1. Không dùng làm feature."
+        description: "Nhãn mục tiêu: return_1d của target_date. NULL khi chưa có dòng giá phiên kế tiếp hoặc phiên kế tiếp bị thiếu; không dùng làm feature."
       - name: computed_at
         description: "Thời điểm bản ghi được tính toán và ghi nhận vào bảng."
 
   - name: mart_prediction_evaluation
-    description: "View đối chiếu kết quả dự báo phiên t+1 với dữ liệu thực tế để tính sai số giá, sai số lợi suất và độ chính xác hướng."
+    description: "View grain một dòng cho mỗi dự báo có dữ liệu thực tế, theo (symbol, target_date, model_run_id, prediction_type). Ghép mart_stock_predictions với int_stock_returns và loại các khoảng thiếu phiên giữa as_of_date và target_date."
     columns:
       - name: model_run_id
         description: "UUID định danh lần chạy huấn luyện/suy luận của mô hình."
@@ -149,22 +149,22 @@ models:
       - name: predicted_close
         description: "Giá đóng cửa dự báo cho phiên t+1."
       - name: actual_close
-        description: "Giá đóng cửa thực tế quy về cùng mặt bằng base_close: base_close * (1 + actual_return)."
+        description: "Giá thực tế quy đổi về cùng mốc base_close: base_close * (1 + actual_return); không phải giá thị trường tuyệt đối nếu base_close đã khác giá lịch sử."
       - name: abs_error
         description: "Sai số tuyệt đối về giá: |predicted_close - actual_close|."
       - name: squared_error
         description: "Bình phương sai số về giá: (predicted_close - actual_close)^2."
       - name: abs_pct_error
-        description: "Sai số phần trăm tuyệt đối: abs_error / actual_close."
+        description: "Sai số phần trăm tuyệt đối dạng tỷ lệ: abs_error / abs(actual_close); chưa nhân 100."
       - name: abs_return_error
         description: "Sai số tuyệt đối về lợi suất: |predicted_return - actual_return|."
       - name: squared_return_error
         description: "Bình phương sai số về lợi suất: (predicted_return - actual_return)^2."
       - name: is_direction_correct
-        description: "Cờ đúng hướng tăng/giảm (1 nếu sign(predicted_return) = sign(actual_return), ngược lại 0)."
+        description: "Boolean cho biết sign(predicted_return) có bằng sign(actual_return) hay không; dùng tính directional_accuracy."
 
   - name: mart_model_comparison
-    description: "Bảng tổng hợp các chỉ số đánh giá (MAE, RMSE, MAPE, R², Directional Accuracy) theo từng model_run_id, prediction_type và symbol để so sánh mô hình trên Superset."
+    description: "Bảng tổng hợp metric, grain một dòng mỗi (model_run_id, prediction_type, symbol), phục vụ so sánh mô hình trên dashboard. MAE/RMSE giá dùng đơn vị giá; các metric return dùng tỷ lệ thập phân."
     columns:
       - name: model_run_id
         description: "UUID định danh lần chạy của mô hình."
@@ -189,7 +189,7 @@ models:
       - name: rmse
         description: "Root Mean Squared Error của giá dự báo."
       - name: mape
-        description: "Mean Absolute Percentage Error của giá dự báo."
+        description: "Trung bình abs_pct_error; giá trị là tỷ lệ (ví dụ 0.02 = 2%), chưa nhân 100."
       - name: r2_price
         description: "Hệ số xác định R² trên giá đóng cửa thực tế quy đổi."
       - name: return_mae
@@ -199,6 +199,6 @@ models:
       - name: r2_return
         description: "Hệ số xác định R² trên lợi suất thực tế."
       - name: directional_accuracy
-        description: "Tỷ lệ dự báo đúng chiều tăng/giảm của lợi suất."
+        description: "Trung bình cờ is_direction_correct; tỷ lệ dự báo đúng chiều trong khoảng 0–1."
       - name: computed_at
         description: "Thời điểm bảng so sánh mô hình được tính toán."
