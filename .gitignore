@@ -1,32 +1,156 @@
-.env
-node_modules/
-# =========================
-# Python
-# =========================
 
+# =====================================================
+# 1. ENVIRONMENT & SECRETS
+# =====================================================
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Credentials / private keys
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# =====================================================
+# 2. PYTHON
+# =====================================================
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyd
 
-# Virtual environment
+# Virtual environments
 venv/
-.env/
+.venv/
 ENV/
+env/
 
-# Build
+# Python build
 build/
 dist/
 *.egg-info/
+.eggs/
+wheels/
 
-# Logs
-*.log
+# Python cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.hypothesis/
 
-# Jupyter
-.ipynb_checkpoints/
+# Coverage
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 
-# =========================
-# Node.js
-# =========================
+# =====================================================
+# 3. AIRFLOW
+# =====================================================
+airflow/logs/
+airflow/plugins/__pycache__/
+
+# Airflow local metadata / temporary files
+airflow/airflow.db
+airflow/*.db
+airflow/unittests.cfg
+
+# Airflow generated logs
+logs/
+
+# =====================================================
+# 4. DBT
+# =====================================================
+
+# Generated dbt artifacts
+stock_dbt/target/
+stock_dbt/dbt_packages/
+stock_dbt/logs/
+
+# dbt user-specific configuration
+stock_dbt/.user.yml
+
+# =====================================================
+# 5. CLICKHOUSE / POSTGRES / REDIS DATA
+# =====================================================
+
+# Local database volumes
+clickhouse_data/
+postgres_data/
+redis_data/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Database backups
+*.sql.gz
+*.dump
+*.backup
+
+# NOTE:
+# Keep sql/*.sql because these are source DDL files.
+# Keep stock_dbt/models and stock_dbt/seeds.
+
+# =====================================================
+# 6. MACHINE LEARNING ARTIFACTS
+# =====================================================
+
+# Trained model directories
+api/artifacts/
+artifacts/
+models_artifacts/
+checkpoints/
+
+# Model weights
+*.pkl
+*.pickle
+*.joblib
+*.pth
+*.pt
+*.onnx
+*.h5
+*.keras
+*.safetensors
+
+# Experiment tracking
+mlruns/
+wandb/
+lightning_logs/
+tensorboard/
+
+# Generated model outputs
+predictions_output/
+evaluation_output/
+
+# =====================================================
+# 7. DATASETS
+# =====================================================
+
+# Raw / processed / temporary datasets
+data/raw/
+data/processed/
+data/interim/
+data/external/
+data/temp/
+
+# Large generated data files
+*.parquet
+*.feather
+*.hdf5
+*.h5
+*.npy
+*.npz
+
+# =====================================================
+# 8. FRONTEND / NODE.JS
+# =====================================================
 
 node_modules/
 npm-debug.log*
@@ -34,27 +158,55 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Build folders
-dist/
+# Frontend build
 coverage/
+.next/
+.nuxt/
+.vite/
+.parcel-cache/
 
-# Environment variables
-.env
+# =====================================================
+# 9. LOGS & TEMPORARY FILES
+# =====================================================
 
-# =========================
-# Editor
-# =========================
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+
+tmp/
+temp/
+.cache/
+
+# =====================================================
+# 10. EDITORS
+# =====================================================
 
 .vscode/
 .idea/
 
-# =========================
-# OSdata/*
-# =========================
+# =====================================================
+# 11. OS
+# =====================================================
 
 .DS_Store
 Thumbs.db
+desktop.ini
 
-data/raw/
+# =====================================================
+# 12. JUPYTER
+# =====================================================
 
-logs/*
+.ipynb_checkpoints/
+
+# =====================================================
+# 13. DOCKER
+# =====================================================
+
+# Local Docker overrides
+docker-compose.override.yml
+
+# Docker runtime data
+.docker/

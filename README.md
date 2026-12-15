@@ -79,6 +79,30 @@ stock_forecasting/
 | `tests/` | Unit test (consistency, split, metrics, offline models) và integration smoke test cho API. |
 | `docs/` | Tài liệu data dictionary, chiến lược modeling và phương pháp đánh giá. |
 
+### Danh mục bảng và view
+
+Các relation dưới đây được lưu trong database ClickHouse `stock`, trừ khi ghi chú khác. `Grain` mô tả một dòng dữ liệu đại diện cho điều gì; staging là view, các model intermediate/mart được dbt materialize theo cấu hình trong project.
+
+| Tầng | Bảng / view | Grain | Tác dụng |
+|---|---|---|---|
+| RAW | `raw_stocks` | Một mã cổ phiếu / ngày giao dịch | Lưu giá OHLCV thô được ETL lấy từ nguồn dữ liệu; đầu vào cho staging giá. |
+| RAW | `raw_stocks_info` | Một phiên bản thông tin / mã cổ phiếu | Lưu tên công ty, sector, industry, sàn, quốc gia và thông tin doanh nghiệp khác; đầu vào cho dimension thông tin. |
+| Auth | `users` | Một tài khoản / username | Lưu thông tin xác thực người dùng, gồm password hash hoặc Google ID để API đăng nhập. |
+| Forecasting | `ml_model_runs` | Một lần chạy / `model_run_id` | Lưu tên mô hình, phiên bản feature và hyperparameters để tra cứu nguồn gốc của dự báo. |
+| Forecasting | `mart_stock_predictions` | Một dự báo / mã, ngày đích, lần chạy và loại dự báo | Lưu lợi suất và giá đóng cửa dự báo do Python pipeline tạo; gồm dự báo `backtest` và `live`. |
+| View | `v_latest_stock_prices` | Một mã cổ phiếu | Trả về bản ghi giá mới nhất của mỗi mã từ `raw_stocks`, tiện cho truy vấn nhanh giá gần nhất. |
+| Staging | `stg_stocks` | Một mã / ngày giao dịch | Chuẩn hóa mã, kiểu giá và volume từ `raw_stocks`, đồng thời giữ thời điểm nạp và xử lý. |
+| Staging | `stg_stocks_info` | Một bản ghi nguồn / mã cổ phiếu | Chuẩn hóa metadata doanh nghiệp và xử lý các trường nguồn bị thiếu. |
+| Seed | `dim_trading_calendars` | Một ngày lịch | Cung cấp cờ ngày giao dịch, số thứ tự phiên, ngày giao dịch trước/sau để xác định đúng return và target T+1. |
+| Intermediate | `dim_stock_info` | Một mã cổ phiếu | Chọn và lưu phiên bản thông tin doanh nghiệp mới nhất cho mỗi mã. |
+| Intermediate | `int_stock_returns` | Một mã / ngày giao dịch | Tính lợi suất 1, 5, 20 phiên và log-return; kiểm tra lịch để không coi khoảng thiếu phiên là lợi suất một phiên. |
+| Intermediate | `int_stock_indicators` | Một mã / ngày giao dịch | Tính các chỉ báo kỹ thuật như MA/EMA, RSI, MACD, Bollinger Bands, volatility và trung bình volume. |
+| Intermediate | `int_stock_features` | Một mã / ngày / phiên bản feature | Tập hợp các feature tại thời điểm đóng cửa phiên `t`, gồm return lag và tỷ lệ so với chỉ báo; không chứa nhãn tương lai. |
+| Mart | `mart_stock_daily` | Một mã / ngày giao dịch | Bảng phẳng kết hợp giá, return, chỉ báo và thông tin doanh nghiệp để phục vụ dashboard/truy vấn phân tích. |
+| Mart | `mart_stock_features` | Một mã / ngày / phiên bản feature | Dataset huấn luyện và inference, bổ sung ngày đích và `target_return_t1`; dòng chưa có target được giữ cho dự báo live. |
+| Mart (view) | `mart_prediction_evaluation` | Một dự báo đã có kết quả thực tế | Đối chiếu dự báo với return thực tế, tạo sai số giá/lợi suất và cờ dự báo đúng hướng; bỏ qua khoảng thiếu phiên. |
+| Mart | `mart_model_comparison` | Một lần chạy / loại dự báo / mã cổ phiếu | Tổng hợp số lượng dự báo và metric MAE, RMSE, MAPE, R², directional accuracy để so sánh mô hình. |
+
 ---
 
 ## Workflow khi chạy dự án

@@ -11,7 +11,7 @@ DBT_PROJECT_DIR = "/opt/airflow/project/stock_dbt"
 with DAG(
     dag_id="stock_etl",
     start_date=datetime(2026, 1, 1),
-    schedule="30 21 * * 1-5", #21h30 t5-->t6
+    schedule="0 0 * * 1-5", #21h30 t5-->t6
     catchup=False,
     default_args={
         "owner": "data_engineer",
