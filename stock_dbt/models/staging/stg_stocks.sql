@@ -34,4 +34,4 @@ SELECT toDate(date) AS date,
     -- Thời điểm dữ liệu được load vào RAW
     ingested_at AS raw_loaded_at,
     now() as stg_processed_at
-FROM {{ source('raw', 'raw_stocks') }}
+FROM {{ source('raw', 'raw_stocks') }} FINAL

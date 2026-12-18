@@ -1,4 +1,5 @@
 import logging
+from datetime import date, timedelta
 import pandas as pd
 import yfinance as yf
 
@@ -9,10 +10,11 @@ logger = logging.getLogger(__name__)
 DEFAULT_SYMBOLS = ["AAPL", "MSFT", "NVDA"]
 
 
-def run_stock(symbols: list[str] | None = None, period: str = "5y") -> None:
-    """Download daily OHLCV data from yfinance and insert new rows into stock.raw_stocks."""
+def run_stock(symbols: list[str] | None = None, period: str = "5y", reingest_days: int = 30) -> None:
+    """Download daily OHLCV data from yfinance and insert new or recent rows into stock.raw_stocks."""
     client = get_client()
     target_symbols = symbols or DEFAULT_SYMBOLS
+    cutoff_date = date.today() - timedelta(days=reingest_days)
 
     for symbol in target_symbols:
         symbol = symbol.upper()
@@ -63,7 +65,7 @@ def run_stock(symbols: list[str] | None = None, period: str = "5y") -> None:
         )
         existing_dates = {row[0] for row in existing.result_rows}
 
-        df = df[~df["date"].isin(existing_dates)].copy()
+        df = df[~df["date"].isin(existing_dates) | (df["date"] >= cutoff_date)].copy()
         if df.empty:
             logger.info("No new data for %s", symbol)
             continue

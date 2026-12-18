@@ -15,28 +15,7 @@ Grain: một dòng cho mỗi (symbol, date, feature_version).
     partition_by='toYear(date)'
 ) }}
 
-with dedup_stocks as (
-
-    select
-        symbol,
-        date,
-        volume
-    from (
-        select
-            symbol,
-            date,
-            volume,
-            row_number() over (
-                partition by symbol, date
-                order by raw_loaded_at desc
-            ) as rn
-        from {{ ref('stg_stocks') }}
-    )
-    where rn = 1
-
-),
-
-joined as (
+with joined as (
 
     select
         r.symbol as symbol,
@@ -57,7 +36,7 @@ joined as (
     from {{ ref('int_stock_returns') }} as r
     inner join {{ ref('int_stock_indicators') }} as i
         on i.symbol = r.symbol and i.date = r.date
-    inner join dedup_stocks as s
+    inner join {{ ref('stg_stocks') }} as s
         on s.symbol = r.symbol and s.date = r.date
 
 )

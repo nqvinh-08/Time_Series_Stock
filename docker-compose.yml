@@ -34,6 +34,7 @@ services:
     volumes:
       - ./api:/api
       - ./business_data:/api/business_data
+      - ./artifacts:/api/artifacts
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -55,6 +56,7 @@ services:
   # ====================================================
   clickhouse:
     image: clickhouse/clickhouse-server:latest #lay tu docker-hub
+    restart: unless-stopped
     ports:
       - "8124:8123"
       - "9001:9000"
@@ -125,6 +127,7 @@ services:
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
+      - ./artifacts:/opt/airflow/project/artifacts
     
     command: >-
       bash -c 'airflow db migrate &&
@@ -169,6 +172,7 @@ services:
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
+      - ./artifacts:/opt/airflow/project/artifacts
     command: airflow webserver
     restart: always
 
@@ -207,6 +211,7 @@ services:
     volumes:
       - .:/opt/airflow/project
       - ./airflow/dags:/opt/airflow/dags
+      - ./artifacts:/opt/airflow/project/artifacts
     command: airflow scheduler
     restart: always
 

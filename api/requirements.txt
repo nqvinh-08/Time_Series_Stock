@@ -1,7 +1,4 @@
-fastapi
-uvicorn
-python-dotenv
-clickhouse-connect
+
 passlib[argon2]
 bcrypt
 pydantic

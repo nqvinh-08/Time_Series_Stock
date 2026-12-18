@@ -15,28 +15,7 @@ Grain: một dòng cho mỗi (symbol, date).
     partition_by='toYear(date)'
 ) }}
 
-with dedup_stocks as (
-
-    select
-        symbol,
-        date,
-        adj_close
-    from (
-        select
-            symbol,
-            date,
-            adj_close,
-            row_number() over (
-                partition by symbol, date
-                order by raw_loaded_at desc
-            ) as rn
-        from {{ ref('stg_stocks') }}
-    )
-    where rn = 1
-
-),
-
-calendar_stocks as (
+with calendar_stocks as (
 
     select
         s.symbol as symbol,
@@ -44,7 +23,7 @@ calendar_stocks as (
         s.adj_close as adj_close,
         assumeNotNull(c.trading_day_seq) as trading_day_seq,
         c.prev_trading_date as expected_prev_trading_date
-    from dedup_stocks as s
+    from {{ ref('stg_stocks') }} as s
     inner join {{ ref('dim_trading_calendars') }} as c
         on s.date = c.calendar_date
     where c.is_trading_day = 1
